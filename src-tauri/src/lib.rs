@@ -1,5 +1,7 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use reqwest::blocking::{Client, Response};
 use serde::Serialize;
+use serde_json::{json, Value};
 use std::{
     env,
     io::{BufReader, Read},
@@ -21,6 +23,7 @@ const OPENCODE_PORT: u16 = 4096;
 struct AppState {
     owned_opencode: Mutex<Option<Child>>,
     screen_capture: Mutex<Option<Child>>,
+    opencode_session_id: Mutex<Option<String>>,
 }
 
 impl AppState {
@@ -85,6 +88,7 @@ struct Diagnostics {
     opencode_version: Option<String>,
     opencode_server_reachable: bool,
     opencode_server_owned: bool,
+    opencode_session_connected: bool,
 }
 
 fn executable_in_path(executable: &str) -> bool {
@@ -139,6 +143,7 @@ fn get_diagnostics(state: State<'_, AppState>) -> Diagnostics {
     let wayland_available = env::var_os("WAYLAND_DISPLAY").is_some();
     let opencode_version = command_version("opencode");
     let opencode_server_owned = state.owned_server_is_running();
+    let opencode_session_connected = state.opencode_session_id.lock().map(|session| session.is_some()).unwrap_or(false);
 
     Diagnostics {
         operating_system: env::consts::OS.to_owned(),
@@ -153,6 +158,7 @@ fn get_diagnostics(state: State<'_, AppState>) -> Diagnostics {
         opencode_version,
         opencode_server_reachable: opencode_server_is_reachable(),
         opencode_server_owned,
+        opencode_session_connected,
     }
 }
 
@@ -222,6 +228,7 @@ fn stop_opencode_server(state: State<'_, AppState>) -> Result<String, String> {
         Some(mut child) => {
             let _ = child.kill();
             let _ = child.wait();
+            if let Ok(mut session) = state.opencode_session_id.lock() { session.take(); }
             Ok("Stopped the OpenCode process started by Comfortable Agent.".to_owned())
         }
         None => Ok(

@@ -101,19 +101,29 @@
                 <div class="panel-heading">
                   <div>
                     <div class="panel-title-row"><span class="agent-mark">✳</span><h2>Agent workspace</h2></div>
-                    <p class="panel-subtitle">Connect an agent engine to start a session.</p>
+                    <p class="panel-subtitle">Send tasks to your connected OpenCode agent.</p>
                   </div>
                   <span class="state-pill neutral" id="agentState">DISCONNECTED</span>
                 </div>
-                <div class="agent-empty">
-                  <div class="empty-symbol">✳</div>
-                  <strong>Your next task starts here.</strong>
-                  <span>Task messaging will be enabled after the OpenCode session adapter is connected.</span>
+                <div class="chat-history" id="chatHistory" aria-live="polite">
+                  <div class="agent-empty" id="chatWelcome">
+                    <div class="empty-symbol">✳</div>
+                    <strong>Your next task starts here.</strong>
+                    <span>Connect OpenCode, then describe what you want the agent to do. When screen sharing is active, you can include the current desktop frame.</span>
+                  </div>
                 </div>
-                <div class="composer" aria-disabled="true">
-                  <span>Connect OpenCode to prepare your workspace…</span>
-                  <button type="button" disabled aria-label="Send task"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.4 18-3.8-7.8L2 9.4 21 3Z"/><path d="M9.8 13.2 21 3"/></svg></button>
-                </div>
+                <form class="task-composer" id="taskForm">
+                  <div class="task-input-row">
+                    <textarea id="taskInput" rows="2" maxlength="12000" placeholder="Describe a task for your agent…" disabled></textarea>
+                    <button class="send-task-button" id="sendTaskButton" type="submit" disabled aria-label="Send task">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.4 18-3.8-7.8L2 9.4 21 3Z"/><path d="M9.8 13.2 21 3"/></svg>
+                    </button>
+                  </div>
+                  <div class="composer-meta">
+                    <label class="include-screen-option"><input id="includeScreen" type="checkbox" checked disabled /> Include current screen when sharing is active</label>
+                    <span id="taskStatus">Connect OpenCode to begin</span>
+                  </div>
+                </form>
               </article>
             </div>
 

@@ -128,3 +128,22 @@ h1{font:700 27px ui-sans-serif, system-ui, sans-serif;letter-spacing:-1px;margin
 .screen-stage.is-streaming{background:#090d11}
 .screen-stage.is-streaming .screen-footer{background:rgba(9,14,18,.9)}
 .screen-stage.is-streaming .screen-footer i{background:#80dfb8;box-shadow:0 0 0 3px rgba(128,223,184,.12)}
+
+.chat-history{min-height:135px;max-height:310px;overflow:auto;padding:7px 14px 12px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:#42524f transparent}
+.chat-history .agent-empty{height:155px;min-height:155px}
+.chat-message{max-width:88%;padding:10px 12px;border-radius:12px;font-size:10px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-message.user{align-self:flex-end;background:#244539;border:1px solid rgba(134,226,192,.13);color:#d8f2e5;border-bottom-right-radius:4px}
+.chat-message.assistant{align-self:flex-start;background:#1b2830;border:1px solid var(--line);color:#cad7d5;border-bottom-left-radius:4px}
+.chat-message.pending{color:#9bb3ab;font-style:italic}
+.chat-message.error{color:#f0b3a9;border-color:rgba(239,141,141,.25)}
+.task-composer{margin:0 13px 13px;border:1px solid var(--line);background:#111a21;border-radius:11px;padding:9px 10px 8px}
+.task-input-row{display:flex;align-items:flex-end;gap:8px}
+.task-input-row textarea{width:100%;resize:vertical;min-height:42px;max-height:130px;border:0;outline:0;background:transparent;color:#e0ece8;font:10px/1.6 Inter,ui-sans-serif,system-ui,sans-serif}
+.task-input-row textarea::placeholder{color:#75868c}
+.send-task-button{flex:0 0 32px;width:32px;height:32px;border:0;border-radius:9px;background:#8fe0bb;color:#10251d;display:grid;place-items:center}
+.send-task-button:hover:not(:disabled){background:#a4edcd}
+.send-task-button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.composer-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid rgba(191,210,211,.06);margin-top:7px;padding-top:7px;color:#788a8d;font-size:8px}
+.include-screen-option{display:flex;align-items:center;gap:6px;cursor:pointer}
+.include-screen-option input{width:12px;height:12px;accent-color:#8fe0bb;margin:0}
+#taskStatus{white-space:nowrap;text-align:right}

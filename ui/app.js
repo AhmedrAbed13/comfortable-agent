@@ -8,7 +8,7 @@ let captureAvailable = false;
 let captureActive = false;
 let captureRequesting = false;
 let frameCount = 0;
-let frameWindowStarted = Date.now();
+let frameWindowStarted = Date.now();\nlet agentConnected = false;\nlet taskSending = false;
 
 function showToast(message, kind = "info") {
   const toast = $("toast");
@@ -103,6 +103,30 @@ async function installCaptureListeners() {
   }
 }
 
+function setAgentConnected(connected) {
+  agentConnected = connected;
+  $("agentState").textContent = connected ? "READY" : "DISCONNECTED";
+  $("agentState").className = connected ? "state-pill connected" : "state-pill neutral";
+  $("taskInput").disabled = !connected || taskSending;
+  $("sendTaskButton").disabled = !connected || taskSending;
+  $("includeScreen").disabled = !connected || !captureActive;
+  $("taskStatus").textContent = connected
+    ? (captureActive ? "OpenCode connected · screen available" : "OpenCode connected")
+    : "Connect OpenCode to begin";
+  $("connectButton").disabled = connected;
+  $("connectButton").textContent = connected ? "Agent connected" : "Connect OpenCode";
+}
+
+function addChatMessage(role, text, extraClass = "") {
+  $("chatWelcome")?.remove();
+  const node = document.createElement("div");
+  node.className = `chat-message ${role} ${extraClass}`.trim();
+  node.textContent = text;
+  $("chatHistory").appendChild(node);
+  $("chatHistory").scrollTop = $("chatHistory").scrollHeight;
+  return node;
+}
+
 async function refreshDiagnostics() {
   if (!invoke) {
     $("appStateText").textContent = "Open the desktop app";
@@ -140,8 +164,11 @@ async function refreshDiagnostics() {
     $("refreshLabel").textContent = "Just now";
 
     const connected = result.opencodeServerReachable;
-    $("agentState").textContent = connected ? "SERVER REACHABLE" : "DISCONNECTED";
-    $("agentState").className = connected ? "state-pill connected" : "state-pill neutral";
+    setAgentConnected(Boolean(result.opencodeSessionConnected));
+    if (!result.opencodeSessionConnected && connected) {
+      $("agentState").textContent = "SERVER READY";
+      $("agentState").className = "state-pill connected";
+    }
 
     if (result.opencodeServerReachable && !result.opencodeServerOwned) {
       $("connectionMessage").textContent =
@@ -154,7 +181,7 @@ async function refreshDiagnostics() {
       $("connectionMessage").textContent = "OpenCode was not found in the app's PATH.";
     }
 
-    $("connectButton").disabled = !result.opencodeInstalled || connected;
+    $("connectButton").disabled = Boolean(result.opencodeSessionConnected) || (!result.opencodeInstalled && !connected);
     $("stopButton").disabled = !result.opencodeServerOwned;
 
     captureAvailable = Boolean(result.xdgPortalAvailable && result.pipewireAvailable);
@@ -228,11 +255,51 @@ async function stopOpenCode() {
   }
 }
 
-$("refreshButton").addEventListener("click", refreshDiagnostics);
+
+async function sendTask(event) {
+  event.preventDefault();
+  if (!agentConnected || taskSending) return;
+
+  const input = $("taskInput");
+  const prompt = input.value.trim();
+  if (!prompt) return;
+
+  const includeScreen = $("includeScreen").checked && captureActive && $("screenImage").src;
+  const screenshot = includeScreen ? $("screenImage").src : null;
+
+  addChatMessage("user", prompt + (screenshot ? "\\n\\n[Current screen attached]" : ""));
+  const pending = addChatMessage("assistant", "Working on your task…", "pending");
+  input.value = "";
+  taskSending = true;
+  setAgentConnected(true);
+  $("taskInput").disabled = true;
+  $("sendTaskButton").disabled = true;
+  $("taskStatus").textContent = "Agent is working…";
+
+  try {
+    const response = await invoke("send_agent_message", {
+      prompt,
+      screenshotDataUrl: screenshot
+    });
+    pending.remove();
+    addChatMessage("assistant", response || "The agent completed without a text reply.");
+  } catch (error) {
+    pending.remove();
+    addChatMessage("assistant", String(error), "error");
+  } finally {
+    taskSending = false;
+    setAgentConnected(agentConnected);
+    $("taskInput").focus();
+    $("taskStatus").textContent = captureActive
+      ? "OpenCode connected · screen available"
+      : "OpenCode connected";
+  }
+}
+\n$("refreshButton").addEventListener("click", refreshDiagnostics);
 $("startCaptureButton").addEventListener("click", startScreenCapture);
 $("stopCaptureButton").addEventListener("click", stopScreenCapture);
 $("connectButton").addEventListener("click", connectOpenCode);
-$("stopButton").addEventListener("click", stopOpenCode);
+$("stopButton").addEventListener("click", stopOpenCode);\n$("taskForm").addEventListener("submit", sendTask);
 
 installCaptureListeners();
 refreshDiagnostics();

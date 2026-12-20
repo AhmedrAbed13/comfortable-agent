@@ -26,7 +26,7 @@ Comfortable Agent is being built to give a local AI agent a clear, responsive vi
 - [x] Stop only the OpenCode child process started by Comfortable Agent.
 - [x] XDG ScreenCast portal permission flow and PipeWire frame worker (initial implementation).
 - [x] Live JPEG preview pipeline (initial implementation; device/compositor testing still required).
-- [ ] OpenCode session and message adapter.
+- [x] OpenCode session creation and task messaging adapter (initial implementation).
 - [ ] Permissioned RemoteDesktop/EIS input-control adapter.
 - [ ] Linux packaging and release artifacts.
 
