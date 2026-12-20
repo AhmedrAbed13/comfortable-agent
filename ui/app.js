@@ -13,6 +13,7 @@ let agentConnected = false;
 let taskSending = false;
 let observerActive = false;
 let controlActive = false;
+let controlAvailable = false;
 let controlRequesting = false;
 let pendingActions = null;
 
@@ -211,13 +212,15 @@ function renderActionApproval() {
 function renderControlState() {
   $("controlState").textContent = controlActive ? "ACTIVE" : controlRequesting ? "REQUESTING" : "DISABLED";
   $("controlState").className = controlActive ? "state-pill connected" : "state-pill neutral";
-  $("enableControlButton").disabled = controlActive || controlRequesting;
+  $("enableControlButton").disabled = !controlAvailable || controlActive || controlRequesting;
   $("stopControlButton").disabled = !controlActive;
   $("controlStatus").textContent = controlActive
     ? "Active · every agent action still needs your approval."
     : controlRequesting
       ? "Waiting for the Linux permission dialog…"
-      : "Off · no input access is active.";
+      : controlAvailable
+        ? "Off · no input access is active."
+        : "Unavailable · this experimental input path requires Wayland.";
   renderActionApproval();
 }
 
@@ -355,6 +358,7 @@ async function refreshDiagnostics() {
     $("stopButton").disabled = !result.opencodeServerOwned;
 
     captureAvailable = Boolean(result.xdgPortalAvailable && result.pipewireAvailable);
+    controlAvailable = result.sessionType === "wayland";
     if (!captureAvailable && !captureActive && !captureRequesting) {
       $("screenStatusText").innerHTML = "<i></i> Portal or PipeWire is not available";
     }
