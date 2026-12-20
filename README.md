@@ -24,8 +24,8 @@ Comfortable Agent is being built to give a local AI agent a clear, responsive vi
 - [x] Linux desktop/session diagnostics.
 - [x] Opt-in OpenCode server launcher bound to `127.0.0.1` on port `4096`.
 - [x] Stop only the OpenCode child process started by Comfortable Agent.
-- [ ] XDG ScreenCast portal session.
-- [ ] PipeWire frame pipeline and live preview.
+- [x] XDG ScreenCast portal permission flow and PipeWire frame worker (initial implementation).
+- [x] Live JPEG preview pipeline (initial implementation; device/compositor testing still required).
 - [ ] OpenCode session and message adapter.
 - [ ] Permissioned RemoteDesktop/EIS input-control adapter.
 - [ ] Linux packaging and release artifacts.
@@ -50,7 +50,7 @@ Install the Tauri Linux prerequisites:
 ```bash
 sudo apt update
 sudo apt install -y build-essential curl wget file libssl-dev \
-  libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+  libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev libpipewire-0.3-dev
 ```
 
 Install the stable Rust toolchain using the official instructions at <https://www.rust-lang.org/tools/install>, then build:
