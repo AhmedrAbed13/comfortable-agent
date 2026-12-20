@@ -148,6 +148,9 @@ fn enigo_key(name: &str) -> Result<Key, String> {
 
 #[tauri::command]
 fn start_desktop_control(state: State<'_, AppState>) -> Result<String, String> {
+    if env::var_os("WAYLAND_DISPLAY").is_none() {
+        return Err("Desktop input control currently requires a supported Wayland session. It is disabled on X11.".to_owned());
+    }
     let mut guard = state
         .desktop_controller
         .lock()
@@ -349,7 +352,13 @@ fn portal_is_available() -> bool {
 
 #[tauri::command]
 fn get_diagnostics(state: State<'_, AppState>) -> Diagnostics {
-    let session_type = env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "unknown".to_owned());
+    let session_type = if env::var_os("WAYLAND_DISPLAY").is_some() {
+        "wayland".to_owned()
+    } else if env::var_os("DISPLAY").is_some() {
+        "x11".to_owned()
+    } else {
+        env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "unknown".to_owned())
+    };
     let wayland_available = env::var_os("WAYLAND_DISPLAY").is_some();
     let opencode_version = command_version("opencode");
     let opencode_server_owned = state.owned_server_is_running();
