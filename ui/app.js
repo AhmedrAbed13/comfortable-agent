@@ -359,6 +359,7 @@ async function refreshDiagnostics() {
 
     captureAvailable = Boolean(result.xdgPortalAvailable && result.pipewireAvailable);
     controlAvailable = result.sessionType === "wayland";
+    renderControlState();
     if (!captureAvailable && !captureActive && !captureRequesting) {
       $("screenStatusText").innerHTML = "<i></i> Portal or PipeWire is not available";
     }
