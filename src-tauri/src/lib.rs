@@ -8,7 +8,10 @@ use std::{
     net::{SocketAddr, TcpStream},
     path::PathBuf,
     process::{Child, Command, Stdio},
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        Arc, Mutex,
+    },
     thread,
     time::Duration,
 };
@@ -24,10 +27,25 @@ struct AppState {
     owned_opencode: Mutex<Option<Child>>,
     screen_capture: Mutex<Option<Child>>,
     opencode_session_id: Mutex<Option<String>>,
+    latest_screen_frame: Mutex<Option<Vec<u8>>>,
+    screen_frame_sequence: AtomicU64,
+    live_observer: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 impl AppState {
+    fn stop_live_observer(&self) {
+        if let Ok(mut guard) = self.live_observer.lock() {
+            if let Some(running) = guard.take() {
+                running.store(false, Ordering::SeqCst);
+            }
+        }
+    }
+
     fn stop_screen_capture(&self) {
+        self.stop_live_observer();
+        if let Ok(mut frame) = self.latest_screen_frame.lock() {
+            frame.take();
+        }
         let Ok(mut guard) = self.screen_capture.lock() else {
             return;
         };
@@ -544,6 +562,13 @@ fn start_screen_capture(app: AppHandle, state: State<'_, AppState>) -> Result<St
                 break;
             }
 
+            if let Some(state) = app.try_state::<AppState>() {
+                if let Ok(mut latest) = state.latest_screen_frame.lock() {
+                    *latest = Some(jpeg.clone());
+                    state.screen_frame_sequence.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+
             let data_url = format!("data:image/jpeg;base64,{}", BASE64.encode(jpeg));
             if app.emit("screen-frame", data_url).is_err() {
                 break;
@@ -571,6 +596,163 @@ fn start_screen_capture(app: AppHandle, state: State<'_, AppState>) -> Result<St
     Ok(format!(
         "Screen sharing requested. Approve the source in the system dialog (worker {process_id})."
     ))
+}
+
+#[tauri::command]
+fn start_live_observation(
+    app: AppHandle,
+    objective: String,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let objective = objective.trim().to_owned();
+    if objective.is_empty() {
+        return Err("Describe what the agent should observe before starting the live feed.".to_owned());
+    }
+    if objective.chars().count() > 2_000 {
+        return Err("The observation goal must be 2,000 characters or fewer.".to_owned());
+    }
+
+    let capture_running = state
+        .screen_capture
+        .lock()
+        .map_err(|_| "The screen capture process manager is unavailable.".to_owned())?
+        .as_mut()
+        .map(|child| matches!(child.try_wait(), Ok(None)))
+        .unwrap_or(false);
+    if !capture_running {
+        return Err("Start screen sharing and approve it before sending a live feed to the agent.".to_owned());
+    }
+
+    let session_id = state
+        .opencode_session_id
+        .lock()
+        .map_err(|_| "The OpenCode session manager is unavailable.".to_owned())?
+        .clone()
+        .ok_or_else(|| "Connect OpenCode before starting live observation.".to_owned())?;
+
+    let mut observer_guard = state
+        .live_observer
+        .lock()
+        .map_err(|_| "The live observation manager is unavailable.".to_owned())?;
+    if observer_guard.as_ref().is_some_and(|running| running.load(Ordering::SeqCst)) {
+        return Err("The live feed is already connected to the agent.".to_owned());
+    }
+
+    let running = Arc::new(AtomicBool::new(true));
+    *observer_guard = Some(running.clone());
+    drop(observer_guard);
+
+    let worker_app = app.clone();
+    thread::spawn(move || {
+        let client = match build_opencode_client(Duration::from_secs(120)) {
+            Ok(client) => client,
+            Err(error) => {
+                let _ = worker_app.emit("observation-error", error);
+                if let Some(state) = worker_app.try_state::<AppState>() {
+                    state.stop_live_observer();
+                }
+                return;
+            }
+        };
+
+        let mut last_sequence = 0_u64;
+        while running.load(Ordering::SeqCst) {
+            let (sequence, frame) = match worker_app.try_state::<AppState>() {
+                Some(state) => {
+                    let sequence = state.screen_frame_sequence.load(Ordering::SeqCst);
+                    let frame = state.latest_screen_frame.lock().ok().and_then(|value| value.clone());
+                    (sequence, frame)
+                }
+                None => break,
+            };
+
+            let Some(frame) = frame.filter(|_| sequence > last_sequence) else {
+                thread::sleep(Duration::from_millis(100));
+                continue;
+            };
+            last_sequence = sequence;
+
+            let data_url = format!("data:image/jpeg;base64,{}", BASE64.encode(frame));
+            let prompt_text = format!(
+                "You are receiving a continuing live desktop observation feed. This is the newest frame from the user's actively shared PipeWire stream; intermediate frames may be skipped so you always receive the freshest available view.\n\nObservation goal: {objective}\n\nUse the conversation history to compare this frame with earlier frames. Report only meaningful changes or important findings. If nothing relevant changed, reply with exactly [NO_CHANGE]. This is observation only: do not claim to control the mouse or keyboard."
+            );
+            let payload = json!({
+                "text": prompt_text,
+                "files": [{
+                    "uri": data_url,
+                    "name": format!("live-desktop-frame-{sequence}.jpg"),
+                    "description": "Latest frame sampled from the continuously running, user-approved PipeWire screen stream."
+                }]
+            });
+
+            let result = (|| -> Result<Option<String>, String> {
+                let response = client
+                    .post(format!(
+                        "{}/session/{}/prompt",
+                        opencode_base_url(),
+                        session_id
+                    ))
+                    .json(&payload)
+                    .send()
+                    .map_err(|error| format!("Could not forward a live frame to OpenCode: {error}"))?;
+                if !response.status().is_success() {
+                    return Err(describe_api_error(response));
+                }
+
+                let wait = client
+                    .post(format!(
+                        "{}/experimental/session/{}/wait",
+                        opencode_base_url(),
+                        session_id
+                    ))
+                    .send()
+                    .map_err(|error| format!("Could not wait for the live observation: {error}"))?;
+                if !wait.status().is_success() {
+                    return Err(describe_api_error(wait));
+                }
+
+                let messages = client
+                    .get(format!(
+                        "{}/session/{}/message?limit=10&order=desc",
+                        opencode_base_url(),
+                        session_id
+                    ))
+                    .send()
+                    .map_err(|error| format!("Could not read the live observation result: {error}"))?;
+                if !messages.status().is_success() {
+                    return Err(describe_api_error(messages));
+                }
+                let value: Value = messages
+                    .json()
+                    .map_err(|error| format!("OpenCode returned unreadable observation data: {error}"))?;
+                Ok(latest_assistant_text(&value))
+            })();
+
+            match result {
+                Ok(Some(text)) if !text.trim().is_empty() && text.trim() != "[NO_CHANGE]" => {
+                    let _ = worker_app.emit("agent-observation", text);
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    let _ = worker_app.emit("observation-error", error);
+                    break;
+                }
+            }
+        }
+
+        if let Some(state) = worker_app.try_state::<AppState>() {
+            state.stop_live_observer();
+        }
+        let _ = worker_app.emit("observation-ended", ());
+    });
+
+    Ok("The live PipeWire feed is now being forwarded to the connected OpenCode agent. The agent receives the newest available frames as fast as its model can process them.".to_owned())
+}
+
+#[tauri::command]
+fn stop_live_observation(state: State<'_, AppState>) -> Result<String, String> {
+    state.stop_live_observer();
+    Ok("Live observation has been stopped. Screen sharing remains active.".to_owned())
 }
 
 #[tauri::command]
@@ -604,6 +786,8 @@ pub fn run() {
             connect_agent_session,
             send_agent_message,
             start_screen_capture,
+            start_live_observation,
+            stop_live_observation,
             stop_screen_capture
         ])
         .build(tauri::generate_context!())
