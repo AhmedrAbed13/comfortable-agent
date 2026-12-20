@@ -44,8 +44,6 @@ function renderCaptureState() {
   $("stopCaptureButton").disabled =
     !invoke || (!captureActive && !captureRequesting);
   $("includeScreen").disabled = !agentConnected || !captureActive;
-  $("includeScreen").disabled = !agentConnected || !captureActive;
-  $("includeScreen").disabled = !agentConnected || !captureActive;
 
   $("screenStatusText").innerHTML = captureActive
     ? "<i></i> Screen stream active"
