@@ -235,7 +235,7 @@ fn execute_approved_actions(
                 controller.button(button, Direction::Click)
             }
             ApprovedDesktopAction::Scroll { direction, amount } => {
-                if *amount == 0 || !(-12..=12).contains(amount) {
+                if !(1..=12).contains(amount) {
                     return Err(format!(
                         "Action {} has an invalid scroll amount.",
                         index + 1
@@ -612,7 +612,7 @@ fn send_agent_message(
         .ok_or_else(|| "Connect OpenCode before sending a task.".to_owned())?;
 
     let client = build_opencode_client(Duration::from_secs(600))?;
-    let action_protocol = "Desktop interaction protocol: You cannot directly control the computer. If completing the user's requested task requires mouse or keyboard input, propose a short plan using exactly one marker block: <COMFORTABLE_ACTIONS>[{\"type\":\"move\",\"x\":500,\"y\":300},{\"type\":\"click\",\"button\":\"left\"},{\"type\":\"type\",\"text\":\"example\"},{\"type\":\"key\",\"key\":\"enter\"},{\"type\":\"scroll\",\"direction\":\"down\",\"amount\":3}]</COMFORTABLE_ACTIONS>. Use only move, click (left/right/middle), type (max 500 characters), key (enter, tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown), and scroll (up/down/left/right, amount 1-12). Maximum 20 actions. Never claim an action was performed. The application displays the plan and requires the user to approve it before any input is sent. Never include password entry, payment, purchases, account changes, or destructive actions in a proposed plan. If no input is needed, do not include the marker.";
+    let action_protocol = "Desktop interaction protocol: You cannot directly control the computer. If completing the user's requested task requires mouse or keyboard input, propose a short plan using exactly one marker block: <COMFORTABLE_ACTIONS>[{\"type\":\"move\",\"x\":500,\"y\":300},{\"type\":\"click\",\"button\":\"left\"},{\"type\":\"type\",\"text\":\"example\"},{\"type\":\"key\",\"key\":\"enter\"},{\"type\":\"scroll\",\"direction\":\"down\",\"amount\":3}]</COMFORTABLE_ACTIONS>. Use only move, click (left/right/middle), type (max 160 characters), key (enter, tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown), and scroll (up/down/left/right, amount 1-12). Maximum 20 actions. Never claim an action was performed. The application displays the plan and requires the user to approve it before any input is sent. Never include password entry, payment, purchases, account changes, or destructive actions in a proposed plan. If no input is needed, do not include the marker.";
     let mut payload = json!({
         "text": format!("{prompt}\n\n{action_protocol}")
     });
