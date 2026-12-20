@@ -5,8 +5,8 @@ use std::{
 };
 
 use ashpd::desktop::{
-    PersistMode,
     screencast::{CursorMode, Screencast, SelectSourcesOptions, SourceType},
+    PersistMode,
 };
 use jpeg_encoder::{ColorType, Encoder};
 use pipewire as pw;
@@ -63,12 +63,10 @@ fn convert_to_rgb(
 
         for pixel in row.chunks_exact(4) {
             match format {
-                spa::param::video::VideoFormat::BGRx
-                | spa::param::video::VideoFormat::BGRA => {
+                spa::param::video::VideoFormat::BGRx | spa::param::video::VideoFormat::BGRA => {
                     rgb.extend_from_slice(&[pixel[2], pixel[1], pixel[0]]);
                 }
-                spa::param::video::VideoFormat::RGBx
-                | spa::param::video::VideoFormat::RGBA => {
+                spa::param::video::VideoFormat::RGBx | spa::param::video::VideoFormat::RGBA => {
                     rgb.extend_from_slice(&[pixel[0], pixel[1], pixel[2]]);
                 }
                 _ => return None,
@@ -153,11 +151,10 @@ fn start_pipewire_stream(
                 return;
             }
 
-            let (media_type, media_subtype) =
-                match spa::param::format_utils::parse_format(param) {
-                    Ok(value) => value,
-                    Err(_) => return,
-                };
+            let (media_type, media_subtype) = match spa::param::format_utils::parse_format(param) {
+                Ok(value) => value,
+                Err(_) => return,
+            };
 
             if media_type != spa::param::format::MediaType::Video
                 || media_subtype != spa::param::format::MediaSubtype::Raw
@@ -226,12 +223,7 @@ fn start_pipewire_stream(
 
             let mut jpeg = Vec::with_capacity(rgb.len() / 5);
             if Encoder::new(&mut jpeg, JPEG_QUALITY)
-                .encode(
-                    &rgb,
-                    size.width as u16,
-                    size.height as u16,
-                    ColorType::Rgb,
-                )
+                .encode(&rgb, size.width as u16, size.height as u16, ColorType::Rgb)
                 .is_err()
             {
                 return;
