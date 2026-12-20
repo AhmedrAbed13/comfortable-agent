@@ -58,14 +58,16 @@ Install the stable Rust toolchain using the official instructions at <https://ww
 ```bash
 git clone https://github.com/AhmedrAbed13/comfortable-agent.git
 cd comfortable-agent
-cargo tauri build --manifest-path src-tauri/Cargo.toml
+cd src-tauri
+cargo tauri build
 ```
 
 To run in development mode, install the Tauri CLI and use:
 
 ```bash
 cargo install tauri-cli --version '^2' --locked
-cargo tauri dev --manifest-path src-tauri/Cargo.toml
+cd src-tauri
+cargo tauri dev
 ```
 
 The Linux build requires WebKitGTK 4.1 and the other system development packages listed in the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
