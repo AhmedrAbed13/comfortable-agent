@@ -238,6 +238,233 @@ fn stop_opencode_server(state: State<'_, AppState>) -> Result<String, String> {
     }
 }
 
+
+fn opencode_base_url() -> String {
+    format!("http://{OPENCODE_HOST}:{OPENCODE_PORT}/api")
+}
+
+fn build_opencode_client(timeout: Duration) -> Result<Client, String> {
+    Client::builder()
+        .connect_timeout(Duration::from_secs(3))
+        .timeout(timeout)
+        .build()
+        .map_err(|error| format!("Could not create the OpenCode HTTP client: {error}"))
+}
+
+fn describe_api_error(response: Response) -> String {
+    let status = response.status();
+    let body = response.text().unwrap_or_default();
+    if body.trim().is_empty() {
+        format!("OpenCode API returned HTTP {status}.")
+    } else {
+        format!(
+            "OpenCode API returned HTTP {status}: {}",
+            body.chars().take(900).collect::<String>()
+        )
+    }
+}
+
+fn latest_assistant_text(messages: &Value) -> Option<String> {
+    let items = messages
+        .as_array()
+        .or_else(|| messages.get("items").and_then(Value::as_array))
+        .or_else(|| messages.get("messages").and_then(Value::as_array))?;
+
+    for item in items {
+        let info = item.get("info").unwrap_or(item);
+        if info.get("type").and_then(Value::as_str) != Some("assistant") {
+            continue;
+        }
+
+        if let Some(error) = info
+            .get("error")
+            .and_then(|value| value.get("message"))
+            .and_then(Value::as_str)
+        {
+            return Some(format!("The agent reported an error: {error}"));
+        }
+
+        let parts = item
+            .get("parts")
+            .or_else(|| info.get("content"))
+            .and_then(Value::as_array);
+
+        if let Some(parts) = parts {
+            let text = parts
+                .iter()
+                .filter(|part| part.get("type").and_then(Value::as_str) == Some("text"))
+                .filter_map(|part| part.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join("\n\n");
+
+            if !text.trim().is_empty() {
+                return Some(text);
+            }
+        }
+
+        if let Some(text) = info.get("text").and_then(Value::as_str) {
+            if !text.trim().is_empty() {
+                return Some(text.to_owned());
+            }
+        }
+    }
+
+    None
+}
+
+#[tauri::command]
+fn connect_agent_session(state: State<'_, AppState>) -> Result<String, String> {
+    if !opencode_server_is_reachable() {
+        return Err("OpenCode is not reachable yet. Start or connect the server first.".to_owned());
+    }
+
+    let client = build_opencode_client(Duration::from_secs(10))?;
+    let info_response = client
+        .get(format!("{}/info", opencode_base_url()))
+        .send()
+        .map_err(|error| format!("Could not reach the OpenCode API: {error}"))?;
+
+    if !info_response.status().is_success() {
+        return Err(describe_api_error(info_response));
+    }
+
+    let mut session_guard = state
+        .opencode_session_id
+        .lock()
+        .map_err(|_| "The OpenCode session manager is unavailable.".to_owned())?;
+
+    if let Some(existing_id) = session_guard.clone() {
+        if let Ok(response) = client
+            .get(format!("{}/session/{}", opencode_base_url(), existing_id))
+            .send()
+        {
+            if response.status().is_success() {
+                return Ok(format!("Connected to OpenCode session {existing_id}."));
+            }
+        }
+        session_guard.take();
+    }
+
+    let response = client
+        .post(format!("{}/session", opencode_base_url()))
+        .json(&json!({ "title": "Comfortable Agent" }))
+        .send()
+        .map_err(|error| format!("Could not create an OpenCode session: {error}"))?;
+
+    if !response.status().is_success() {
+        return Err(describe_api_error(response));
+    }
+
+    let payload: Value = response
+        .json()
+        .map_err(|error| format!("OpenCode returned an unreadable session response: {error}"))?;
+
+    let session_id = payload
+        .get("id")
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| "OpenCode did not return a session ID.".to_owned())?
+        .to_owned();
+
+    *session_guard = Some(session_id.clone());
+    Ok(format!("Connected to OpenCode. Session: {session_id}"))
+}
+
+#[tauri::command]
+fn send_agent_message(
+    prompt: String,
+    screenshot_data_url: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let prompt = prompt.trim();
+    if prompt.is_empty() {
+        return Err("Write a task before sending it.".to_owned());
+    }
+    if prompt.chars().count() > 12_000 {
+        return Err("The task is too long. Keep it under 12,000 characters.".to_owned());
+    }
+
+    let session_id = state
+        .opencode_session_id
+        .lock()
+        .map_err(|_| "The OpenCode session manager is unavailable.".to_owned())?
+        .clone()
+        .ok_or_else(|| "Connect OpenCode before sending a task.".to_owned())?;
+
+    let client = build_opencode_client(Duration::from_secs(600))?;
+    let mut payload = json!({
+        "parts": [
+            { "type": "text", "text": prompt }
+        ]
+    });
+
+    if let Some(image) = screenshot_data_url {
+        if image.len() > 14 * 1024 * 1024 {
+            return Err("The captured screen image is too large to attach.".to_owned());
+        }
+        if !(image.starts_with("data:image/jpeg;base64,")
+            || image.starts_with("data:image/png;base64,"))
+        {
+            return Err("The screen attachment must be a JPEG or PNG data URL.".to_owned());
+        }
+
+        payload["files"] = json!([{
+            "uri": image,
+            "name": "current-desktop-view.jpg",
+            "description": "A current desktop frame captured after the user approved screen sharing."
+        }]);
+    }
+
+    let prompt_response = client
+        .post(format!(
+            "{}/session/{}/prompt",
+            opencode_base_url(),
+            session_id
+        ))
+        .json(&payload)
+        .send()
+        .map_err(|error| format!("Could not send the task to OpenCode: {error}"))?;
+
+    if !prompt_response.status().is_success() {
+        return Err(describe_api_error(prompt_response));
+    }
+
+    let wait_response = client
+        .post(format!(
+            "{}/experimental/session/{}/wait",
+            opencode_base_url(),
+            session_id
+        ))
+        .send()
+        .map_err(|error| format!("The task was queued, but waiting for the agent failed: {error}"))?;
+
+    if !wait_response.status().is_success() {
+        return Err(describe_api_error(wait_response));
+    }
+
+    let messages_response = client
+        .get(format!(
+            "{}/session/{}/message?limit=30&order=desc",
+            opencode_base_url(),
+            session_id
+        ))
+        .send()
+        .map_err(|error| format!("The agent finished, but its reply could not be loaded: {error}"))?;
+
+    if !messages_response.status().is_success() {
+        return Err(describe_api_error(messages_response));
+    }
+
+    let messages: Value = messages_response
+        .json()
+        .map_err(|error| format!("OpenCode returned an unreadable message list: {error}"))?;
+
+    latest_assistant_text(&messages).ok_or_else(|| {
+        "The agent finished, but no text reply was returned. Check the OpenCode session for details."
+            .to_owned()
+    })
+}
+
 #[tauri::command]
 fn start_screen_capture(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
     let mut guard = state
@@ -363,6 +590,8 @@ pub fn run() {
             get_diagnostics,
             start_opencode_server,
             stop_opencode_server,
+            connect_agent_session,
+            send_agent_message,
             start_screen_capture,
             stop_screen_capture
         ])
