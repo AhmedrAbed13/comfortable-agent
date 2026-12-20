@@ -606,7 +606,9 @@ fn start_live_observation(
 ) -> Result<String, String> {
     let objective = objective.trim().to_owned();
     if objective.is_empty() {
-        return Err("Describe what the agent should observe before starting the live feed.".to_owned());
+        return Err(
+            "Describe what the agent should observe before starting the live feed.".to_owned(),
+        );
     }
     if objective.chars().count() > 2_000 {
         return Err("The observation goal must be 2,000 characters or fewer.".to_owned());
@@ -620,7 +622,10 @@ fn start_live_observation(
         .map(|child| matches!(child.try_wait(), Ok(None)))
         .unwrap_or(false);
     if !capture_running {
-        return Err("Start screen sharing and approve it before sending a live feed to the agent.".to_owned());
+        return Err(
+            "Start screen sharing and approve it before sending a live feed to the agent."
+                .to_owned(),
+        );
     }
 
     let session_id = state
@@ -634,7 +639,10 @@ fn start_live_observation(
         .live_observer
         .lock()
         .map_err(|_| "The live observation manager is unavailable.".to_owned())?;
-    if observer_guard.as_ref().is_some_and(|running| running.load(Ordering::SeqCst)) {
+    if observer_guard
+        .as_ref()
+        .is_some_and(|running| running.load(Ordering::SeqCst))
+    {
         return Err("The live feed is already connected to the agent.".to_owned());
     }
 
@@ -660,7 +668,11 @@ fn start_live_observation(
             let (sequence, frame) = match worker_app.try_state::<AppState>() {
                 Some(state) => {
                     let sequence = state.screen_frame_sequence.load(Ordering::SeqCst);
-                    let frame = state.latest_screen_frame.lock().ok().and_then(|value| value.clone());
+                    let frame = state
+                        .latest_screen_frame
+                        .lock()
+                        .ok()
+                        .and_then(|value| value.clone());
                     (sequence, frame)
                 }
                 None => break,
@@ -694,7 +706,9 @@ fn start_live_observation(
                     ))
                     .json(&payload)
                     .send()
-                    .map_err(|error| format!("Could not forward a live frame to OpenCode: {error}"))?;
+                    .map_err(|error| {
+                        format!("Could not forward a live frame to OpenCode: {error}")
+                    })?;
                 if !response.status().is_success() {
                     return Err(describe_api_error(response));
                 }
@@ -718,13 +732,15 @@ fn start_live_observation(
                         session_id
                     ))
                     .send()
-                    .map_err(|error| format!("Could not read the live observation result: {error}"))?;
+                    .map_err(|error| {
+                        format!("Could not read the live observation result: {error}")
+                    })?;
                 if !messages.status().is_success() {
                     return Err(describe_api_error(messages));
                 }
-                let value: Value = messages
-                    .json()
-                    .map_err(|error| format!("OpenCode returned unreadable observation data: {error}"))?;
+                let value: Value = messages.json().map_err(|error| {
+                    format!("OpenCode returned unreadable observation data: {error}")
+                })?;
                 Ok(latest_assistant_text(&value))
             })();
 
