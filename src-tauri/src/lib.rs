@@ -272,6 +272,7 @@ fn describe_api_error(response: Response) -> String {
 fn latest_assistant_text(messages: &Value) -> Option<String> {
     let items = messages
         .as_array()
+        .or_else(|| messages.get("data").and_then(Value::as_array))
         .or_else(|| messages.get("items").and_then(Value::as_array))
         .or_else(|| messages.get("messages").and_then(Value::as_array))?;
 
@@ -364,7 +365,8 @@ fn connect_agent_session(state: State<'_, AppState>) -> Result<String, String> {
         .json()
         .map_err(|error| format!("OpenCode returned an unreadable session response: {error}"))?;
 
-    let session_id = payload
+    let session_data = payload.get("data").unwrap_or(&payload);
+    let session_id = session_data
         .get("id")
         .and_then(Value::as_str)
         .filter(|id| !id.is_empty())
@@ -398,9 +400,7 @@ fn send_agent_message(
 
     let client = build_opencode_client(Duration::from_secs(600))?;
     let mut payload = json!({
-        "parts": [
-            { "type": "text", "text": prompt }
-        ]
+        "text": prompt
     });
 
     if let Some(image) = screenshot_data_url {
@@ -615,4 +615,45 @@ pub fn run() {
             }
         }
     });
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extracts_assistant_text_from_wrapped_session_response() {
+        let response = json!({
+            "data": [
+                {
+                    "info": { "type": "assistant" },
+                    "parts": [
+                        { "type": "text", "text": "Desktop task completed." }
+                    ]
+                }
+            ],
+            "cursor": { "previous": null, "next": null }
+        });
+
+        assert_eq!(
+            latest_assistant_text(&response).as_deref(),
+            Some("Desktop task completed.")
+        );
+    }
+
+    #[test]
+    fn ignores_user_messages_when_extracting_assistant_text() {
+        let response = json!({
+            "data": [
+                {
+                    "info": { "type": "user" },
+                    "parts": [{ "type": "text", "text": "Open the browser." }]
+                }
+            ],
+            "cursor": { "previous": null, "next": null }
+        });
+
+        assert_eq!(latest_assistant_text(&response), None);
+    }
 }
