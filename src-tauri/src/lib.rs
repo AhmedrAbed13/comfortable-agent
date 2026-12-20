@@ -247,7 +247,9 @@ fn start_screen_capture(app: AppHandle, state: State<'_, AppState>) -> Result<St
             }
             Ok(Some(_)) => {}
             Err(error) => {
-                return Err(format!("Could not inspect the previous capture process: {error}"));
+                return Err(format!(
+                    "Could not inspect the previous capture process: {error}"
+                ));
             }
         }
     }
