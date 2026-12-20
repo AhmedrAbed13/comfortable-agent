@@ -26,10 +26,11 @@ The current implementation follows this flow:
 3. The desktop displays its native source-selection and permission UI.
 4. The worker consumes the approved PipeWire stream.
 5. Supported shared-memory BGRA/BGRx/RGBA/RGBx frames are converted to RGB and JPEG.
-6. JPEG frames are sent to the Tauri process and emitted to the UI as screen-frame events.
-7. The user can stop capture from the visible Stop control; closing the app also stops the worker.
+6. Each JPEG frame updates a latest-frame slot and is emitted to the UI as a screen-frame event. The capture worker continues receiving a real PipeWire stream; it does not take periodic operating-system screenshots.
+7. When the user explicitly starts Live feed, a background observer forwards the newest available frame to the connected OpenCode session. It skips stale intermediate frames rather than building a backlog, waits for the model's current response, and then forwards the newest frame available. Meaningful assistant findings are emitted back into the chat.
+8. The user can stop the agent feed independently from screen sharing, or stop screen sharing to stop both. Closing the app also stops the worker.
 
-DMA-BUF-only buffers are skipped in this initial implementation. The current preview is a live frame stream, but it is not yet an AI video-analysis pipeline. The task composer can attach the current displayed frame when the user enables that option.
+DMA-BUF-only buffers are skipped in this initial implementation. OpenCode's session API accepts image messages, not a native continuous video input stream. Therefore the desktop source is continuously streamed by PipeWire, while AI interpretation is a sequential stream of the freshest frames and is limited by model inference speed. It is not a hard real-time video model.
 
 ## Agent engine path
 
@@ -39,10 +40,11 @@ The UI talks to Rust commands rather than calling OpenCode directly. The initial
 2. Starts `opencode serve` only after the user chooses Connect, if no server is already running.
 3. Tracks and stops only the child process started by this app.
 4. Creates or reuses an OpenCode session.
-5. Sends the task and optional approved screen frame to the session prompt endpoint.
-6. Waits for the task to finish and displays the latest assistant text.
+5. Sends the task and optional one-time frame to the session prompt endpoint.
+6. For live observation, repeatedly sends the freshest frame from the ongoing PipeWire stream as an image message, waits for the model response, and continues with the newest frame. It does not request a new screenshot from the operating system for each iteration.
+7. Emits meaningful observation results to the chat and supports stopping the observer without stopping screen sharing.
 
-The current adapter waits for the response rather than streaming tokens into the UI. The model/provider used by OpenCode depends on the user's OpenCode configuration.
+The current task adapter waits for the response rather than streaming tokens into the UI. Live observation is sequential because the OpenCode API accepts image messages rather than a native real-time video stream. The model/provider used by OpenCode depends on the user's OpenCode configuration.
 
 ## Input-control path
 
