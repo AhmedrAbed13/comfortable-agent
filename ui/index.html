@@ -134,6 +134,30 @@
             </div>
 
             <aside class="right-column">
+              <article class="panel control-panel">
+                <div class="panel-heading compact">
+                  <div><h2>Desktop control</h2><p class="panel-subtitle">Mouse and keyboard · permission required</p></div>
+                  <span class="state-pill neutral" id="controlState">DISABLED</span>
+                </div>
+                <div class="control-body">
+                  <p class="control-explainer">The agent can propose a short action plan. Nothing is sent to your desktop until you approve that exact plan.</p>
+                  <div class="control-buttons">
+                    <button class="primary-button" id="enableControlButton" type="button">Enable control</button>
+                    <button class="stop-share-button" id="stopControlButton" type="button" disabled>Emergency stop</button>
+                  </div>
+                  <p class="control-status" id="controlStatus">Off · no input access is active.</p>
+                  <div class="action-approval" id="actionApproval" hidden>
+                    <strong>Agent action proposal</strong>
+                    <p id="actionSummary">Review every action before approving.</p>
+                    <ol id="actionList"></ol>
+                    <div class="approval-buttons">
+                      <button class="primary-button" id="approveActionsButton" type="button" disabled>Approve and execute</button>
+                      <button class="secondary-button" id="rejectActionsButton" type="button">Reject plan</button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
               <article class="panel connection-panel">
                 <div class="panel-heading compact">
                   <div><h2>Agent engine</h2><p class="panel-subtitle">Local OpenCode connection</p></div>
