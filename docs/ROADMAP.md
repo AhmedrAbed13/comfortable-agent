@@ -1,40 +1,52 @@
 # Roadmap
 
-This roadmap is ordered around getting the foundations right before exposing privileged controls.
+This roadmap distinguishes implemented code from platform validation and the remaining privileged-control work.
 
 ## Milestone 1 — Desktop foundation
 
 - [x] Public repository and MIT license.
 - [x] Tauri 2 + Rust application shell.
 - [x] Lightweight static UI.
-- [x] Linux session and dependency diagnostics.
-- [x] Opt-in loopback OpenCode server lifecycle.
-- [ ] CI build verification on Linux.
+- [x] Linux session, portal, and runtime diagnostics.
+- [x] Opt-in OpenCode server lifecycle bound to loopback.
+- [x] OpenCode session creation and task request/response adapter.
+- [ ] CI build and package verification on Linux.
 
 ## Milestone 2 — Real screen streaming
 
-- [ ] Request screen sharing through XDG ScreenCast.
-- [ ] Consume the approved PipeWire stream natively.
-- [ ] Deliver frames to the UI with bounded buffering.
-- [ ] Display the actual live stream and stream metadata.
-- [ ] Handle cancellation, disconnect, and portal session cleanup.
+- [x] Request screen sharing through the XDG ScreenCast portal.
+- [x] Consume the approved PipeWire stream in a native worker.
+- [x] Convert supported shared-memory BGRA/BGRx/RGBA/RGBx frames to JPEG.
+- [x] Deliver frames to the desktop UI and show a live preview.
+- [x] Provide explicit Share and Stop controls.
+- [ ] Validate the complete flow on Linux Mint GNOME under Wayland and X11.
+- [ ] Improve worker cancellation, portal-session cleanup, and stream error recovery.
+- [ ] Add configurable resolution and analysis cadence.
 
 ## Milestone 3 — Agent communication
 
-- [ ] Detect and connect to the local OpenCode API.
-- [ ] Create and select sessions.
-- [ ] Send prompts and display streamed responses.
-- [ ] Keep engine APIs behind a provider interface.
+- [x] Detect and connect to the local OpenCode API.
+- [x] Create and retain an OpenCode session.
+- [x] Send a task and optional user-approved current-screen frame.
+- [x] Display the returned assistant text in the workspace.
+- [ ] Stream assistant output incrementally instead of waiting for completion.
+- [ ] Introduce a provider interface so the engine is replaceable.
 
 ## Milestone 4 — Permissioned desktop interaction
 
-- [ ] Request RemoteDesktop access explicitly.
+- [ ] Request RemoteDesktop access explicitly through the desktop portal.
 - [ ] Integrate an EIS/libei-compatible event path.
-- [ ] Add visible active-control indicator and emergency stop.
+- [ ] Add a persistent active-control indicator and emergency stop.
+- [ ] Require a clear user confirmation before each agent-controlled action sequence.
 - [ ] Test Wayland/GNOME behavior and document unsupported environments.
 
 ## Milestone 5 — Releases
 
-- [ ] Produce and test Debian packages and AppImage artifacts.
+- [ ] Produce Debian and AppImage packages in CI.
+- [ ] Install and smoke-test the generated packages on a clean Linux environment.
 - [ ] Add checksums and release notes.
 - [ ] Document installation and troubleshooting for Linux Mint.
+
+## Current release boundary
+
+The repository is an active development build, not a finished desktop agent. Screen capture and OpenCode task messaging have initial implementations, but they still need real-device validation. The agent cannot yet control the mouse or keyboard.
