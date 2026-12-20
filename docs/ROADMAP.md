@@ -19,6 +19,10 @@ This roadmap distinguishes implemented code from platform validation and the rem
 - [x] Convert supported shared-memory BGRA/BGRx/RGBA/RGBx frames to JPEG.
 - [x] Deliver frames to the desktop UI and show a live preview.
 - [x] Provide explicit Share and Stop controls.
+- [x] Maintain a latest-frame buffer from the active PipeWire stream.
+- [x] Forward fresh frames into an OpenCode session while live observation is enabled.
+- [x] Skip stale intermediate frames instead of queuing a backlog.
+- [x] Add separate start/stop controls for the agent feed.
 - [ ] Validate the complete flow on Linux Mint GNOME under Wayland and X11.
 - [ ] Improve worker cancellation, portal-session cleanup, and stream error recovery.
 - [ ] Add configurable resolution and analysis cadence.
@@ -30,6 +34,7 @@ This roadmap distinguishes implemented code from platform validation and the rem
 - [x] Send a task and optional user-approved current-screen frame.
 - [x] Display the returned assistant text in the workspace.
 - [ ] Stream assistant output incrementally instead of waiting for completion.
+- [ ] Add a native video-capable inference transport when the selected agent engine supports it.
 - [ ] Introduce a provider interface so the engine is replaceable.
 
 ## Milestone 4 — Permissioned desktop interaction
