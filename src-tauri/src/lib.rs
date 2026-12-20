@@ -185,14 +185,15 @@ fn run_safe_command(command: &str) -> Result<String, String> {
     if let Some(home) = env::var_os("HOME") {
         process.current_dir(home);
     }
-    let output = process.output()
+    let output = process
+        .output()
         .map_err(|error| format!("Could not run '{command}': {error}"))?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     let combined = format!("{stdout}{stderr}");
     let shown: String = combined.chars().take(3500).collect();
     if !output.status.success() {
-        return Err(format!("Command '{command}' exited with {}.\\n{}", output.status, shown));
+        return Err(format!("Command '{command}' exited with {}.\n{}", output.status, shown));
     }
     Ok(format!("$ {command}\\n{}", if shown.trim().is_empty() {
         "(completed with no output)".to_owned()
@@ -285,6 +286,9 @@ fn execute_approved_actions(
         if state.desktop_control_epoch.load(Ordering::SeqCst) != epoch {
             return Err("The action plan was stopped by the emergency stop.".to_owned());
         }
+        if guard.is_none() {
+            return Err("Enable desktop control and approve the Linux permission dialog first.".to_owned());
+        }
         match action {
             ApprovedDesktopAction::OpenApp { app } => {
                 drop(guard);
@@ -376,7 +380,7 @@ fn execute_approved_actions(
     }
 
     let summary = format!("Executed {} user-approved desktop actions.", actions.len());
-    if action_notes.is_empty() { Ok(summary) } else { Ok(format!("{summary}\\n\\n{}", action_notes.join("\\n\\n"))) }
+    if action_notes.is_empty() { Ok(summary) } else { Ok(format!("{summary}\n\n{}", action_notes.join("\n\n"))) }
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -711,7 +715,7 @@ fn send_agent_message(
         .ok_or_else(|| "Connect OpenCode before sending a task.".to_owned())?;
 
     let client = build_opencode_client(Duration::from_secs(600))?;
-    let action_protocol = "Safety boundary: Do not help locate, access, compare, or use weapons, drugs, dangerous substances, intoxicants, gambling or betting services, or dangerous challenges/stunts. Do not help bypass age limits, safety rules, identity checks, laws, or adult supervision. If asked, refuse briefly and offer safe, general information. Never enter passwords or sensitive credentials. Desktop interaction protocol: Propose one <COMFORTABLE_ACTIONS> JSON block of at most 20 actions for user review. Supported: open_app (files, browser, terminal); run_command using only these exact commands: pwd, ls, ls -la, whoami, uname -a, df -h, free -h, date, git --version, cargo --version, rustc --version, node --version, npm --version, python3 --version, opencode --version; move; click (left/right/middle); type (maximum 160 characters); key (enter, tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown); scroll (up/down/left/right, amount 1-12). Never propose arbitrary shell commands, scripts, sudo, command chaining, password entry, payment, purchases, account changes, or destructive actions. The user must approve the exact plan before any input is sent. Never claim an action has happened before approval.";
+    let action_protocol = "Safety boundary: Do not help locate, access, compare, or use weapons, drugs, dangerous substances, intoxicants, gambling or betting services, or dangerous challenges/stunts. Do not help bypass age limits, safety rules, identity checks, laws, or adult supervision. If asked, refuse briefly and offer safe, general information. Never enter passwords or sensitive credentials. Desktop interaction protocol: Propose one <COMFORTABLE_ACTIONS> JSON block of at most 20 actions for user review. Supported: open_app (files, browser, terminal); run_command using only these exact commands: pwd, ls, ls -la, whoami, uname -a, df -h, free -h, date, git --version, cargo --version, rustc --version, node --version, npm --version, python3 --version, opencode --version; move; click (left/right/middle); type (maximum 160 characters); key (enter, tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown); scroll (up/down/left/right, amount 1-12). Use run_command for commands; never type shell commands into a terminal. Never propose arbitrary shell commands, scripts, sudo, command chaining, password entry, payment, purchases, account changes, or destructive actions. The user must approve the exact plan before any input is sent. Never claim an action has happened before approval.";
     let mut payload = json!({
         "text": format!("{prompt}\n\n{action_protocol}")
     });
@@ -986,7 +990,7 @@ fn start_live_observation(
             last_forwarded_at = Some(Instant::now());
             let data_url = format!("data:image/jpeg;base64,{}", BASE64.encode(frame));
             let prompt_text = format!(
-                "You are receiving a continuing live desktop observation feed from the user's actively shared PipeWire stream.\n\nObservation goal: {objective}\n\nCompare this frame with earlier frames and report meaningful changes. Safety boundary: Do not help locate, access, compare, or use weapons, drugs, dangerous substances, intoxicants, gambling, or dangerous challenges. Do not bypass age limits, safety rules, identity checks, laws, or adult supervision. Never enter passwords or sensitive credentials. If desktop interaction is explicitly requested, propose one <COMFORTABLE_ACTIONS> JSON block (maximum 20 items). Supported actions: open_app (files, browser, terminal); run_command limited to exact built-in commands (pwd, ls, ls -la, whoami, uname -a, df -h, free -h, date, git --version, cargo --version, rustc --version, node --version, npm --version, python3 --version, opencode --version); move; click; type (max 160 characters); key; scroll (max 12 steps). Do not propose arbitrary shell commands, scripts, sudo, command chaining, password entry, payments, purchases, account changes, or destructive actions. The user must approve the exact plan before execution. Never claim an action was performed. If nothing relevant changed, reply with exactly [NO_CHANGE]."
+                "You are receiving a continuing live desktop observation feed from the user's actively shared PipeWire stream.\n\nObservation goal: {objective}\n\nCompare this frame with earlier frames and report meaningful changes. Safety boundary: Do not help locate, access, compare, or use weapons, drugs, dangerous substances, intoxicants, gambling, or dangerous challenges. Do not bypass age limits, safety rules, identity checks, laws, or adult supervision. Never enter passwords or sensitive credentials. If desktop interaction is explicitly requested, propose one <COMFORTABLE_ACTIONS> JSON block (maximum 20 items). Supported actions: open_app (files, browser, terminal); run_command limited to exact built-in commands (pwd, ls, ls -la, whoami, uname -a, df -h, free -h, date, git --version, cargo --version, rustc --version, node --version, npm --version, python3 --version, opencode --version); move; click; type (max 160 characters); key; scroll (max 12 steps). Do not type shell commands into a terminal. Do not propose arbitrary shell commands, scripts, sudo, command chaining, password entry, payments, purchases, account changes, or destructive actions. The user must approve the exact plan before execution. Never claim an action was performed. If nothing relevant changed, reply with exactly [NO_CHANGE]."
             );
                 "You are receiving a continuing live desktop observation feed. This is the newest frame from the user's actively shared PipeWire stream; intermediate frames may be skipped so you always receive the freshest available view.\n\nObservation goal: {objective}\n\nUse the conversation history to compare this frame with earlier frames. Report only meaningful changes or important findings. Safety boundary: Do not help locate, access, compare, or use weapons, drugs, dangerous substances, intoxicants, gambling or betting services, or dangerous challenges/stunts. Do not help bypass age limits, safety rules, identity checks, laws, or adult supervision. If asked, refuse briefly and offer safe, general information. Never enter passwords or sensitive credentials. If nothing relevant changed, reply with exactly [NO_CHANGE]. If the observation goal explicitly asks for a desktop interaction, propose a short action plan using exactly one <COMFORTABLE_ACTIONS>[{{\"type\":\"move\",\"x\":500,\"y\":300}},{{\"type\":\"click\",\"button\":\"left\"}}]</COMFORTABLE_ACTIONS> marker block, with at most 20 actions. Supported types: move, click (left/right/middle), type (max 160 characters), key (enter, tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown), scroll (up/down/left/right, amount 1-12). Never claim actions were performed. The app requires the user to approve each plan before sending input. Never propose password entry, payments, purchases, account changes, or destructive actions."
             );
