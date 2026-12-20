@@ -35,6 +35,12 @@ struct AppState {
 }
 
 impl AppState {
+    fn stop_desktop_control(&self) {
+        if let Ok(mut guard) = self.desktop_controller.lock() {
+            guard.take();
+        }
+    }
+
     fn stop_live_observer(&self) {
         if let Ok(mut guard) = self.live_observer.lock() {
             if let Some(running) = guard.take() {
@@ -196,14 +202,15 @@ fn execute_approved_actions(
                 controller.button(button, Direction::Click)
             }
             ApprovedDesktopAction::Scroll { direction, amount } => {
-                if *amount == 0 || amount.abs() > 12 {
+                if *amount == 0 || !(-12..=12).contains(amount) {
                     return Err(format!("Action {} has an invalid scroll amount.", index + 1));
                 }
+                let magnitude = amount.abs();
                 let (distance, axis) = match direction.to_ascii_lowercase().as_str() {
-                    "up" => (-amount.abs(), Axis::Vertical),
-                    "down" => (amount.abs(), Axis::Vertical),
-                    "left" => (-amount.abs(), Axis::Horizontal),
-                    "right" => (amount.abs(), Axis::Horizontal),
+                    "up" => (-magnitude, Axis::Vertical),
+                    "down" => (magnitude, Axis::Vertical),
+                    "left" => (-magnitude, Axis::Horizontal),
+                    "right" => (magnitude, Axis::Horizontal),
                     _ => return Err(format!("Action {} has an unsupported scroll direction.", index + 1)),
                 };
                 controller.scroll(distance, axis)
