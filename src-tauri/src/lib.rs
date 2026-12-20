@@ -149,12 +149,19 @@ fn start_opencode_server(state: State<'_, AppState>) -> Result<String, String> {
     }
 
     let version = command_version("opencode").ok_or_else(|| {
-        "OpenCode was not found in PATH. Install OpenCode first, then refresh diagnostics.".to_owned()
+        "OpenCode was not found in PATH. Install OpenCode first, then refresh diagnostics."
+            .to_owned()
     })?;
 
     let port = OPENCODE_PORT.to_string();
     let child = Command::new("opencode")
-        .args(["serve", "--hostname", OPENCODE_HOST, "--port", port.as_str()])
+        .args([
+            "serve",
+            "--hostname",
+            OPENCODE_HOST,
+            "--port",
+            port.as_str(),
+        ])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -201,7 +208,10 @@ fn stop_opencode_server(state: State<'_, AppState>) -> Result<String, String> {
             let _ = child.wait();
             Ok("Stopped the OpenCode process started by Comfortable Agent.".to_owned())
         }
-        None => Ok("Comfortable Agent did not start this OpenCode server, so it was left untouched.".to_owned()),
+        None => Ok(
+            "Comfortable Agent did not start this OpenCode server, so it was left untouched."
+                .to_owned(),
+        ),
     }
 }
 
