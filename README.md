@@ -2,9 +2,9 @@
 
 **A lightweight, open-source desktop agent for Linux.**
 
-Comfortable Agent is being built to give a local AI agent a clear, responsive view of your desktop and carefully permissioned control of your own computer.
+Comfortable Agent gives OpenCode a live, permissioned view of your Linux desktop and lets it propose bounded tasks for your approval before acting.
 
-> **Development status:** the desktop shell, PipeWire live preview, and an initial live-frame relay into an OpenCode session are implemented in code. The relay forwards the newest frame from the continuous stream at up to 2 frames per second whenever the model is ready for another observation; it does not ask the operating system for repeated screenshots. OpenCode currently accepts image messages rather than a native real-time video stream, so model observation is sequential and limited by inference speed. The first RemoteDesktop/libei input path and action-review UI are now implemented in code: the user must grant OS permission and approve each proposed action plan. The libei path is experimental and still requires real-device validation; this is not yet a verified Skydive-equivalent release.
+> **Development status:** the Tauri desktop shell, consent-based PipeWire live preview, OpenCode task messaging, and latest-frame relay are implemented. PipeWire streams continuously, while OpenCode receives fresh image frames sequentially (up to 2 frames per second when the model is ready), not native video. The RemoteDesktop/libei input path requires Linux desktop permission and a separate in-app approval for every proposed action plan. Plans can open Files, the default browser, or a terminal; the command runner accepts only exact built-in diagnostic commands and does not invoke a shell. CI has produced Debian and AppImage packages, but live screen sharing and input behavior still need testing on a real Linux desktop.
 
 ## Project goals
 
@@ -34,7 +34,7 @@ Comfortable Agent is being built to give a local AI agent a clear, responsive vi
 - [x] Allowlisted launch actions for Files, the default browser, and the terminal.
 - [x] Exact-match safe-command allowlist; no arbitrary shell, scripts, sudo, or command chaining.
 - [ ] Validate mouse, keyboard, and text entry on supported GNOME Wayland sessions; document unsupported desktops.
-- [ ] Linux packaging and release artifacts.
+- [x] Debian and AppImage packages produced by the Linux CI workflow.\n- [ ] Install and smoke-test the packages on Linux Mint GNOME.
 
 ## Technology
 
@@ -96,7 +96,7 @@ OpenCode must already be installed and available in `PATH`. See the [OpenCode se
 - Desktop input is disabled by default; the user must enable it through the OS permission dialog.
 - Every proposed action plan must be reviewed and explicitly approved before any action runs.
 - Only Files, the default browser, and a terminal can be launched through app actions.
-- Terminal commands use a built-in exact-match allowlist; there is no arbitrary shell or script execution.
+- The built-in command runner uses an exact-match allowlist and never invokes a shell.\n- Every typed string is shown in the action preview and requires approval; the agent is instructed not to type shell commands into a terminal.
 - Emergency stop drops the active input session immediately.
 - No automatic launch of screen sharing.
 - The user must explicitly start each privileged capability.
