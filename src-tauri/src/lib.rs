@@ -41,6 +41,19 @@ impl AppState {
         }
     }
 
+    fn stop_live_observer_if_current(&self, current: &Arc<AtomicBool>) {
+        if let Ok(mut guard) = self.live_observer.lock() {
+            let is_current = guard
+                .as_ref()
+                .is_some_and(|stored| Arc::ptr_eq(stored, current));
+            if is_current {
+                if let Some(running) = guard.take() {
+                    running.store(false, Ordering::SeqCst);
+                }
+            }
+        }
+    }
+
     fn stop_screen_capture(&self) {
         self.stop_live_observer();
         if let Ok(mut frame) = self.latest_screen_frame.lock() {
@@ -658,7 +671,7 @@ fn start_live_observation(
             Err(error) => {
                 let _ = worker_app.emit("observation-error", error);
                 if let Some(state) = worker_app.try_state::<AppState>() {
-                    state.stop_live_observer();
+                    state.stop_live_observer_if_current(&running);
                 }
                 return;
             }
@@ -685,9 +698,7 @@ fn start_live_observation(
                 continue;
             };
 
-            if last_forwarded_at
-                .is_some_and(|last| last.elapsed() < Duration::from_millis(500))
-            {
+            if last_forwarded_at.is_some_and(|last| last.elapsed() < Duration::from_millis(500)) {
                 thread::sleep(Duration::from_millis(100));
                 continue;
             }
@@ -771,7 +782,7 @@ fn start_live_observation(
         }
 
         if let Some(state) = worker_app.try_state::<AppState>() {
-            state.stop_live_observer();
+            state.stop_live_observer_if_current(&running);
         }
         let _ = worker_app.emit("observation-ended", ());
     });
@@ -787,6 +798,7 @@ fn stop_live_observation(state: State<'_, AppState>) -> Result<String, String> {
 
 #[tauri::command]
 fn stop_screen_capture(state: State<'_, AppState>) -> Result<String, String> {
+    state.stop_live_observer();
     let mut guard = state
         .screen_capture
         .lock()
