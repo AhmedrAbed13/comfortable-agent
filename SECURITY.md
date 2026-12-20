@@ -16,4 +16,4 @@ For now, report suspected security issues privately through the repository owner
 - Credentials must not be committed to Git or written to logs.
 - External model providers must be opt-in and clearly identified.
 
-The live capture and input-control modules are not implemented yet. These requirements must be met before those features are enabled.
+The XDG ScreenCast/ PipeWire capture path and visible stop controls have an initial implementation and require validation on real Linux desktop sessions. Mouse and keyboard input control are not implemented. The requirements above remain mandatory before any input-control feature is enabled.
