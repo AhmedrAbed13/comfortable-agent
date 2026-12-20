@@ -148,7 +148,9 @@ fn enigo_key(name: &str) -> Result<Key, String> {
 
 #[tauri::command]
 fn start_desktop_control(state: State<'_, AppState>) -> Result<String, String> {
-    let mut guard = state.desktop_controller.lock()
+    let mut guard = state
+        .desktop_controller
+        .lock()
         .map_err(|_| "The desktop-control manager is unavailable.".to_owned())?;
     if guard.is_some() {
         return Ok("Desktop control is already enabled.".to_owned());
@@ -157,18 +159,26 @@ fn start_desktop_control(state: State<'_, AppState>) -> Result<String, String> {
     let controller = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         Enigo::new(&Settings::default())
     }))
-    .map_err(|_| "The desktop permission dialog or EIS connection failed. Check your desktop portal and try again.".to_owned())?
+    .map_err(|_| {
+        "The desktop permission dialog or EIS connection failed. Check your desktop portal and try again."
+            .to_owned()
+    })?
     .map_err(|error| format!("Could not initialize permissioned desktop control: {error:?}"))?;
 
     *guard = Some(controller);
     state.desktop_control_epoch.fetch_add(1, Ordering::SeqCst);
-    Ok("Desktop control is enabled for this session. Every proposed action still requires your approval.".to_owned())
+    Ok(
+        "Desktop control is enabled for this session. Every proposed action still requires your approval."
+            .to_owned(),
+    )
 }
 
 #[tauri::command]
 fn stop_desktop_control(state: State<'_, AppState>) -> Result<String, String> {
     state.desktop_control_epoch.fetch_add(1, Ordering::SeqCst);
-    let mut guard = state.desktop_controller.lock()
+    let mut guard = state
+        .desktop_controller
+        .lock()
         .map_err(|_| "The desktop-control manager is unavailable.".to_owned())?;
     guard.take();
     Ok("Desktop control has been disabled.".to_owned())
@@ -189,18 +199,24 @@ fn execute_approved_actions(
             return Err("The action plan was stopped by the emergency stop.".to_owned());
         }
 
-        let mut guard = state.desktop_controller.lock()
+        let mut guard = state
+            .desktop_controller
+            .lock()
             .map_err(|_| "The desktop-control manager is unavailable.".to_owned())?;
         if state.desktop_control_epoch.load(Ordering::SeqCst) != epoch {
             return Err("The action plan was stopped by the emergency stop.".to_owned());
         }
-        let controller = guard.as_mut()
-            .ok_or_else(|| "Enable desktop control and approve the Linux permission dialog first.".to_owned())?;
+        let controller = guard.as_mut().ok_or_else(|| {
+            "Enable desktop control and approve the Linux permission dialog first.".to_owned()
+        })?;
 
         let result = match action {
             ApprovedDesktopAction::Move { x, y } => {
                 if !(0..=20000).contains(x) || !(0..=20000).contains(y) {
-                    return Err(format!("Action {} has out-of-range pointer coordinates.", index + 1));
+                    return Err(format!(
+                        "Action {} has out-of-range pointer coordinates.",
+                        index + 1
+                    ));
                 }
                 controller.move_mouse(*x, *y, Coordinate::Abs)
             }
@@ -209,13 +225,21 @@ fn execute_approved_actions(
                     "left" => Button::Left,
                     "right" => Button::Right,
                     "middle" => Button::Middle,
-                    _ => return Err(format!("Action {} uses an unsupported mouse button.", index + 1)),
+                    _ => {
+                        return Err(format!(
+                            "Action {} uses an unsupported mouse button.",
+                            index + 1
+                        ))
+                    }
                 };
                 controller.button(button, Direction::Click)
             }
             ApprovedDesktopAction::Scroll { direction, amount } => {
                 if *amount == 0 || !(-12..=12).contains(amount) {
-                    return Err(format!("Action {} has an invalid scroll amount.", index + 1));
+                    return Err(format!(
+                        "Action {} has an invalid scroll amount.",
+                        index + 1
+                    ));
                 }
                 let magnitude = amount.abs();
                 let (distance, axis) = match direction.to_ascii_lowercase().as_str() {
@@ -223,13 +247,21 @@ fn execute_approved_actions(
                     "down" => (magnitude, Axis::Vertical),
                     "left" => (-magnitude, Axis::Horizontal),
                     "right" => (magnitude, Axis::Horizontal),
-                    _ => return Err(format!("Action {} has an unsupported scroll direction.", index + 1)),
+                    _ => {
+                        return Err(format!(
+                            "Action {} has an unsupported scroll direction.",
+                            index + 1
+                        ))
+                    }
                 };
                 controller.scroll(distance, axis)
             }
             ApprovedDesktopAction::Type { text } => {
                 if text.chars().count() > 160 || text.contains('\0') {
-                    return Err(format!("Action {} contains text that is too long or invalid (maximum 160 characters).", index + 1));
+                    return Err(format!(
+                        "Action {} contains text that is too long or invalid (maximum 160 characters).",
+                        index + 1
+                    ));
                 }
                 controller.text(text)
             }
@@ -248,9 +280,11 @@ fn execute_approved_actions(
         }
     }
 
-    Ok(format!("Executed {} user-approved desktop actions.", actions.len()))
+    Ok(format!(
+        "Executed {} user-approved desktop actions.",
+        actions.len()
+    ))
 }
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Diagnostics {
