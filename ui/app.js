@@ -165,7 +165,12 @@ function parseActionProposal(rawText) {
     const validKeys = new Set(["enter", "return", "tab", "escape", "esc", "backspace", "delete", "space", "up", "down", "left", "right", "home", "end", "pageup", "pagedown"]);
     for (const action of actions) {
       if (!action || typeof action !== "object") throw new Error("Invalid action object.");
-      if (action.type === "move") {
+      if (action.type === "open_app") {
+        if (!["files", "browser", "terminal"].includes(String(action.app))) throw new Error("Unsupported application.");
+      } else if (action.type === "run_command") {
+        const safeCommands = new Set(["pwd", "ls", "ls -la", "whoami", "uname -a", "df -h", "free -h", "date", "git --version", "cargo --version", "rustc --version", "node --version", "npm --version", "python3 --version", "opencode --version"]);
+        if (typeof action.command !== "string" || !safeCommands.has(action.command)) throw new Error("Command is not on the built-in safe-command list.");
+      } else if (action.type === "move") {
         if (!Number.isInteger(action.x) || !Number.isInteger(action.y) || action.x < 0 || action.y < 0 || action.x > 20000 || action.y > 20000) throw new Error("Invalid pointer coordinates.");
       } else if (action.type === "click") {
         if (!["left", "right", "middle"].includes(String(action.button).toLowerCase())) throw new Error("Unsupported mouse button.");
@@ -186,10 +191,12 @@ function parseActionProposal(rawText) {
 }
 
 function describeAction(action) {
+  if (action.type === "open_app") return `Open app: ${action.app}`;
+  if (action.type === "run_command") return `Run approved command: ${action.command}`;
   if (action.type === "move") return `Move pointer to ( ${action.x}, ${action.y} )`;
   if (action.type === "click") return `Click ${action.button} mouse button`;
   if (action.type === "scroll") return `Scroll ${action.direction} ${action.amount} step(s)`;
-  if (action.type === "type") return `Type: “${action.text.slice(0, 90)}${action.text.length > 90 ? "…" : ""}”`;
+  if (action.type === "type") return `Type: “${action.text}”`;
   if (action.type === "key") return `Press ${action.key}`;
   return "Unknown action";
 }
@@ -199,7 +206,7 @@ function renderActionApproval() {
   panel.hidden = !pendingActions;
   $("approveActionsButton").disabled = !controlActive || !pendingActions;
   if (!pendingActions) return;
-  $("actionSummary").textContent = `${pendingActions.length} proposed action(s). Review them before execution.`;
+  $("actionSummary").textContent = `${pendingActions.length} proposed action(s). Review every click, typed text, app launch, and exact command before execution.`;
   const list = $("actionList");
   list.replaceChildren();
   pendingActions.forEach((action) => {
@@ -264,7 +271,8 @@ async function approveActionPlan() {
   try {
     const message = await invoke("execute_approved_actions", { actions });
     pendingActions = null;
-    showToast(message, "success");
+    if (message) addChatMessage("assistant", message, "action-result");
+    showToast("Approved action plan completed.", "success");
   } catch (error) {
     showToast(String(error), "error");
   } finally {
