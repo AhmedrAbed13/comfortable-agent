@@ -16,4 +16,4 @@ For now, report suspected security issues privately through the repository owner
 - Credentials must not be committed to Git or written to logs.
 - External model providers must be opt-in and clearly identified.
 
-The XDG ScreenCast/ PipeWire capture path and visible stop controls have an initial implementation and require validation on real Linux desktop sessions. Mouse and keyboard input control are not implemented. The requirements above remain mandatory before any input-control feature is enabled.
+The XDG ScreenCast/PipeWire capture path and visible stop controls have an initial implementation and require validation on real Linux desktop sessions. An initial RemoteDesktop/libei input path is implemented behind an explicit OS permission request. Agent action plans are bounded and require a separate in-app approval before execution; the emergency stop drops the input session. The input path remains experimental until validated on supported Wayland desktops. The requirements above remain mandatory.
