@@ -1,6 +1,7 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use enigo::{Axis, Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
 use reqwest::blocking::{Client, Response};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     env,
@@ -30,6 +31,7 @@ struct AppState {
     latest_screen_frame: Mutex<Option<Vec<u8>>>,
     screen_frame_sequence: AtomicU64,
     live_observer: Mutex<Option<Arc<AtomicBool>>>,
+    desktop_controller: Mutex<Option<Enigo>>,
 }
 
 impl AppState {
@@ -104,6 +106,124 @@ impl AppState {
 
         running
     }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum ApprovedDesktopAction {
+    Move { x: i32, y: i32 },
+    Click { button: String },
+    Scroll { direction: String, amount: i32 },
+    Type { text: String },
+    Key { key: String },
+}
+
+fn enigo_key(name: &str) -> Result<Key, String> {
+    match name.to_ascii_lowercase().as_str() {
+        "enter" | "return" => Ok(Key::Return),
+        "tab" => Ok(Key::Tab),
+        "escape" | "esc" => Ok(Key::Escape),
+        "backspace" => Ok(Key::Backspace),
+        "delete" => Ok(Key::Delete),
+        "space" => Ok(Key::Space),
+        "up" => Ok(Key::UpArrow),
+        "down" => Ok(Key::DownArrow),
+        "left" => Ok(Key::LeftArrow),
+        "right" => Ok(Key::RightArrow),
+        "home" => Ok(Key::Home),
+        "end" => Ok(Key::End),
+        "pageup" => Ok(Key::PageUp),
+        "pagedown" => Ok(Key::PageDown),
+        _ => Err(format!("Unsupported key: {name}")),
+    }
+}
+
+#[tauri::command]
+fn start_desktop_control(state: State<'_, AppState>) -> Result<String, String> {
+    let mut guard = state.desktop_controller.lock()
+        .map_err(|_| "The desktop-control manager is unavailable.".to_owned())?;
+    if guard.is_some() {
+        return Ok("Desktop control is already enabled.".to_owned());
+    }
+
+    let controller = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        Enigo::new(&Settings::default())
+    }))
+    .map_err(|_| "The desktop permission dialog or EIS connection failed. Check your desktop portal and try again.".to_owned())?
+    .map_err(|error| format!("Could not initialize permissioned desktop control: {error:?}"))?;
+
+    *guard = Some(controller);
+    Ok("Desktop control is enabled for this session. Every proposed action still requires your approval.".to_owned())
+}
+
+#[tauri::command]
+fn stop_desktop_control(state: State<'_, AppState>) -> Result<String, String> {
+    let mut guard = state.desktop_controller.lock()
+        .map_err(|_| "The desktop-control manager is unavailable.".to_owned())?;
+    guard.take();
+    Ok("Desktop control has been disabled.".to_owned())
+}
+
+#[tauri::command]
+fn execute_approved_actions(
+    actions: Vec<ApprovedDesktopAction>,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    if actions.is_empty() || actions.len() > 20 {
+        return Err("An approved action plan must contain between 1 and 20 actions.".to_owned());
+    }
+
+    let mut guard = state.desktop_controller.lock()
+        .map_err(|_| "The desktop-control manager is unavailable.".to_owned())?;
+    let controller = guard.as_mut()
+        .ok_or_else(|| "Enable desktop control and approve the Linux permission dialog first.".to_owned())?;
+
+    for (index, action) in actions.iter().enumerate() {
+        let result = match action {
+            ApprovedDesktopAction::Move { x, y } => {
+                if !(0..=20000).contains(x) || !(0..=20000).contains(y) {
+                    return Err(format!("Action {} has out-of-range pointer coordinates.", index + 1));
+                }
+                controller.move_mouse(*x, *y, Coordinate::Abs)
+            }
+            ApprovedDesktopAction::Click { button } => {
+                let button = match button.to_ascii_lowercase().as_str() {
+                    "left" => Button::Left,
+                    "right" => Button::Right,
+                    "middle" => Button::Middle,
+                    _ => return Err(format!("Action {} uses an unsupported mouse button.", index + 1)),
+                };
+                controller.button(button, Direction::Click)
+            }
+            ApprovedDesktopAction::Scroll { direction, amount } => {
+                if *amount == 0 || amount.abs() > 12 {
+                    return Err(format!("Action {} has an invalid scroll amount.", index + 1));
+                }
+                let (distance, axis) = match direction.to_ascii_lowercase().as_str() {
+                    "up" => (-amount.abs(), Axis::Vertical),
+                    "down" => (amount.abs(), Axis::Vertical),
+                    "left" => (-amount.abs(), Axis::Horizontal),
+                    "right" => (amount.abs(), Axis::Horizontal),
+                    _ => return Err(format!("Action {} has an unsupported scroll direction.", index + 1)),
+                };
+                controller.scroll(distance, axis)
+            }
+            ApprovedDesktopAction::Type { text } => {
+                if text.chars().count() > 500 || text.contains('\0') {
+                    return Err(format!("Action {} contains text that is too long or invalid.", index + 1));
+                }
+                controller.text(text)
+            }
+            ApprovedDesktopAction::Key { key } => {
+                let key = enigo_key(key)?;
+                controller.key(key, Direction::Click)
+            }
+        };
+
+        result.map_err(|error| format!("Action {} failed: {error:?}", index + 1))?;
+    }
+
+    Ok(format!("Executed {} user-approved desktop actions.", actions.len()))
 }
 
 #[derive(Serialize)]
@@ -830,7 +950,10 @@ pub fn run() {
             start_screen_capture,
             start_live_observation,
             stop_live_observation,
-            stop_screen_capture
+            stop_screen_capture,
+            start_desktop_control,
+            stop_desktop_control,
+            execute_approved_actions
         ])
         .build(tauri::generate_context!())
         .expect("error while building Comfortable Agent");
@@ -839,6 +962,7 @@ pub fn run() {
         if matches!(event, RunEvent::Exit) {
             if let Some(state) = app_handle.try_state::<AppState>() {
                 state.stop_screen_capture();
+                state.stop_desktop_control();
                 state.stop_owned_server();
             }
         }
