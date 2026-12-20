@@ -12,6 +12,9 @@ let frameWindowStarted = Date.now();
 let agentConnected = false;
 let taskSending = false;
 let observerActive = false;
+let controlActive = false;
+let controlRequesting = false;
+let pendingActions = null;
 
 function showToast(message, kind = "info") {
   const toast = $("toast");
@@ -148,11 +151,147 @@ function setAgentConnected(connected) {
   $("connectButton").textContent = connected ? "Agent connected" : "Connect OpenCode";
 }
 
+function parseActionProposal(rawText) {
+  const match = rawText.match(/<COMFORTABLE_ACTIONS>([\\s\\S]*?)<\\/COMFORTABLE_ACTIONS>/);
+  if (!match) return { text: rawText, actions: null };
+
+  const text = rawText.replace(match[0], "").trim();
+  try {
+    const actions = JSON.parse(match[1]);
+    if (!Array.isArray(actions) || actions.length < 1 || actions.length > 20) {
+      throw new Error("The action list must contain 1–20 items.");
+    }
+    const validKeys = new Set(["enter", "return", "tab", "escape", "esc", "backspace", "delete", "space", "up", "down", "left", "right", "home", "end", "pageup", "pagedown"]);
+    for (const action of actions) {
+      if (!action || typeof action !== "object") throw new Error("Invalid action object.");
+      if (action.type === "move") {
+        if (!Number.isInteger(action.x) || !Number.isInteger(action.y) || action.x < 0 || action.y < 0 || action.x > 20000 || action.y > 20000) throw new Error("Invalid pointer coordinates.");
+      } else if (action.type === "click") {
+        if (!["left", "right", "middle"].includes(String(action.button).toLowerCase())) throw new Error("Unsupported mouse button.");
+      } else if (action.type === "scroll") {
+        if (!["up", "down", "left", "right"].includes(String(action.direction).toLowerCase()) || !Number.isInteger(action.amount) || action.amount < 1 || action.amount > 12) throw new Error("Invalid scroll action.");
+      } else if (action.type === "type") {
+        if (typeof action.text !== "string" || action.text.length > 500 || action.text.includes("\0")) throw new Error("Invalid text action.");
+      } else if (action.type === "key") {
+        if (!validKeys.has(String(action.key).toLowerCase())) throw new Error("Unsupported key.");
+      } else {
+        throw new Error("Unsupported action type.");
+      }
+    }
+    return { text, actions };
+  } catch (error) {
+    return { text: text ? text + "\n\n" : "", actions: null, error: String(error) };
+  }
+}
+
+function describeAction(action) {
+  if (action.type === "move") return `Move pointer to ( ${action.x}, ${action.y} )`;
+  if (action.type === "click") return `Click ${action.button} mouse button`;
+  if (action.type === "scroll") return `Scroll ${action.direction} ${action.amount} step(s)`;
+  if (action.type === "type") return `Type: “${action.text.slice(0, 90)}${action.text.length > 90 ? "…" : ""}”`;
+  if (action.type === "key") return `Press ${action.key}`;
+  return "Unknown action";
+}
+
+function renderActionApproval() {
+  const panel = $("actionApproval");
+  panel.hidden = !pendingActions;
+  $("approveActionsButton").disabled = !controlActive || !pendingActions;
+  if (!pendingActions) return;
+  $("actionSummary").textContent = `${pendingActions.length} proposed action(s). Review them before execution.`;
+  const list = $("actionList");
+  list.replaceChildren();
+  pendingActions.forEach((action) => {
+    const item = document.createElement("li");
+    item.textContent = describeAction(action);
+    list.appendChild(item);
+  });
+}
+
+function renderControlState() {
+  $("controlState").textContent = controlActive ? "ACTIVE" : controlRequesting ? "REQUESTING" : "DISABLED";
+  $("controlState").className = controlActive ? "state-pill connected" : "state-pill neutral";
+  $("enableControlButton").disabled = controlActive || controlRequesting;
+  $("stopControlButton").disabled = !controlActive && !controlRequesting;
+  $("controlStatus").textContent = controlActive
+    ? "Active · every agent action still needs your approval."
+    : controlRequesting
+      ? "Waiting for the Linux permission dialog…"
+      : "Off · no input access is active.";
+  renderActionApproval();
+}
+
+async function enableDesktopControl() {
+  if (!invoke || controlActive || controlRequesting) return;
+  controlRequesting = true;
+  renderControlState();
+  try {
+    const message = await invoke("start_desktop_control");
+    controlActive = true;
+    showToast(message, "success");
+  } catch (error) {
+    controlActive = false;
+    showToast(String(error), "error");
+  } finally {
+    controlRequesting = false;
+    renderControlState();
+  }
+}
+
+async function emergencyStopControl() {
+  if (!invoke) return;
+  try {
+    const message = await invoke("stop_desktop_control");
+    controlActive = false;
+    controlRequesting = false;
+    pendingActions = null;
+    showToast(message, "success");
+  } catch (error) {
+    showToast(String(error), "error");
+  } finally {
+    renderControlState();
+  }
+}
+
+async function approveActionPlan() {
+  if (!invoke || !controlActive || !pendingActions) return;
+  const actions = pendingActions;
+  $("approveActionsButton").disabled = true;
+  $("rejectActionsButton").disabled = true;
+  try {
+    const message = await invoke("execute_approved_actions", { actions });
+    pendingActions = null;
+    showToast(message, "success");
+  } catch (error) {
+    showToast(String(error), "error");
+  } finally {
+    $("rejectActionsButton").disabled = false;
+    renderControlState();
+  }
+}
+
+function rejectActionPlan() {
+  pendingActions = null;
+  renderControlState();
+  showToast("The proposed action plan was rejected.");
+}
+
 function addChatMessage(role, text, extraClass = "") {
   $("chatWelcome")?.remove();
+  let displayText = text;
+  if (role === "assistant" && typeof text === "string") {
+    const proposal = parseActionProposal(text);
+    displayText = proposal.text;
+    if (proposal.actions) {
+      pendingActions = proposal.actions;
+      renderActionApproval();
+    } else if (proposal.error) {
+      displayText += `\\n\\n[Action proposal was not accepted: ${proposal.error}]`;
+    }
+  }
   const node = document.createElement("div");
   node.className = `chat-message ${role} ${extraClass}`.trim();
-  node.textContent = text;
+  node.textContent = displayText;
   $("chatHistory").appendChild(node);
   $("chatHistory").scrollTop = $("chatHistory").scrollHeight;
   return node;
@@ -377,6 +516,11 @@ $("stopButton").addEventListener("click", stopOpenCode);
 $("taskForm").addEventListener("submit", sendTask);
 $("startObservationButton").addEventListener("click", startLiveObservation);
 $("stopObservationButton").addEventListener("click", stopLiveObservation);
+$("enableControlButton").addEventListener("click", enableDesktopControl);
+$("stopControlButton").addEventListener("click", emergencyStopControl);
+$("approveActionsButton").addEventListener("click", approveActionPlan);
+$("rejectActionsButton").addEventListener("click", rejectActionPlan);
+renderControlState();
 
 installCaptureListeners();
 refreshDiagnostics();
