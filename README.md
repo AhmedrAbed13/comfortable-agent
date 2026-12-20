@@ -27,7 +27,7 @@ Comfortable Agent is being built to give a local AI agent a clear, responsive vi
 - [x] XDG ScreenCast portal permission flow and PipeWire frame worker (initial implementation).
 - [x] Live JPEG preview pipeline (initial implementation; device/compositor testing still required).
 - [x] OpenCode session creation and task messaging adapter (initial implementation).
-- [ ] Permissioned RemoteDesktop/EIS input-control adapter.
+- [ ] Permissioned RemoteDesktop/EIS input-control adapter (mouse and keyboard control is not available yet).
 - [ ] Linux packaging and release artifacts.
 
 ## Technology
