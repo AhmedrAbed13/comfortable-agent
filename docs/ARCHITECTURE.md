@@ -48,7 +48,7 @@ The current task adapter waits for the response rather than streaming tokens int
 
 ## Input-control path
 
-Input control is not implemented yet. The planned backend uses the XDG RemoteDesktop portal and an EIS/libei-compatible event path where available. It must obtain explicit permission, display a persistent active-control state, and stop sending events immediately when access is revoked or the emergency stop is used.
+The initial input adapter uses Enigo's libei client path, which requests an XDG RemoteDesktop portal session and obtains the EIS connection only after the desktop grants access. The UI exposes a persistent active-control state and an emergency-stop action. OpenCode is instructed to return a bounded `<COMFORTABLE_ACTIONS>` JSON proposal for supported pointer, click, scroll, text, and navigation-key actions. The frontend validates the proposal, displays every action, and sends it to Rust only after the user selects Approve. Rust validates the action types, coordinates, lengths, and count again before sending events. Dropping the controller ends the input session. The libei backend is experimental and has not yet been validated on the target desktop; it should be treated as a Wayland/GNOME-oriented path, not as universal Linux input support.
 
 No hidden startup, stealth persistence, or remote-control listener is part of the design.
 
