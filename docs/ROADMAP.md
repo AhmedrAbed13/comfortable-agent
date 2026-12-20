@@ -10,7 +10,7 @@ This roadmap distinguishes implemented code from platform validation and the rem
 - [x] Linux session, portal, and runtime diagnostics.
 - [x] Opt-in OpenCode server lifecycle bound to loopback.
 - [x] OpenCode session creation and task request/response adapter.
-- [ ] CI build and package verification on Linux.
+- [ ] CI build and package verification on Linux (currently validating Debian and AppImage bundling).
 
 ## Milestone 2 — Real screen streaming
 
@@ -47,7 +47,7 @@ This roadmap distinguishes implemented code from platform validation and the rem
 
 ## Milestone 5 — Releases
 
-- [ ] Produce Debian and AppImage packages in CI.
+- [ ] Produce Debian and AppImage packages in CI (build pipeline is active; successful artifact upload is still pending).
 - [ ] Install and smoke-test the generated packages on a clean Linux environment.
 - [ ] Add checksums and release notes.
 - [ ] Document installation and troubleshooting for Linux Mint.
