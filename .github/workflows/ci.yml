@@ -1,4 +1,4 @@
-name: Linux build check
+name: Linux build and package
 
 on:
   push:
@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Rust and Tauri check (Ubuntu)
+  build:
+    name: Build Linux desktop packages
     runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
@@ -51,3 +51,20 @@ jobs:
 
       - name: Run tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version '^2' --locked
+
+      - name: Build Debian and AppImage packages
+        working-directory: src-tauri
+        run: cargo tauri build
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: comfortable-agent-linux-x86_64
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 30
