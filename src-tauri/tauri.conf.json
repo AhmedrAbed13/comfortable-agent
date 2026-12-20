@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Comfortable Agent",
+  "version": "0.1.0",
+  "identifier": "com.ahmedrabed.comfortableagent",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Comfortable Agent",
+        "width": 1240,
+        "height": 820,
+        "minWidth": 980,
+        "minHeight": 680,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: asset:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:4096 ws://127.0.0.1:4096"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "appimage"],
+    "category": "Utility",
+    "shortDescription": "A lightweight Linux desktop AI agent",
+    "longDescription": "A local-first desktop agent with planned live screen streaming and permissioned desktop control.",
+    "license": "MIT",
+    "licenseFile": "../LICENSE"
+  }
+}
