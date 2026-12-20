@@ -11,7 +11,6 @@ use ashpd::desktop::{
 use jpeg_encoder::{ColorType, Encoder};
 use pipewire as pw;
 use pw::{properties::properties, spa};
-use spa::pod::Pod;
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(66);
 const JPEG_QUALITY: u8 = 68;
@@ -305,7 +304,9 @@ fn start_pipewire_stream(
     .0
     .into_inner();
 
-    let mut params = [spa::pod::Pod::from_bytes(&serialized)?];
+    let pod = spa::pod::Pod::from_bytes(&serialized)
+        .ok_or_else(|| std::io::Error::other("Could not deserialize the PipeWire video format"))?;
+    let mut params = [pod];
     stream.connect(
         spa::utils::Direction::Input,
         Some(node_id),
