@@ -29,6 +29,31 @@ impl AppState {
             let _ = child.wait();
         }
     }
+
+    fn owned_server_is_running(&self) -> bool {
+        let Ok(mut guard) = self.owned_opencode.lock() else {
+            return false;
+        };
+
+        let mut finished = false;
+        let running = if let Some(child) = guard.as_mut() {
+            match child.try_wait() {
+                Ok(Some(_)) => {
+                    finished = true;
+                    false
+                }
+                Ok(None) | Err(_) => true,
+            }
+        } else {
+            false
+        };
+
+        if finished {
+            guard.take();
+        }
+
+        running
+    }
 }
 
 #[derive(Serialize)]
@@ -43,6 +68,7 @@ struct Diagnostics {
     opencode_installed: bool,
     opencode_version: Option<String>,
     opencode_server_reachable: bool,
+    opencode_server_owned: bool,
 }
 
 fn executable_in_path(executable: &str) -> bool {
@@ -92,11 +118,11 @@ fn portal_is_available() -> bool {
 }
 
 #[tauri::command]
-fn get_diagnostics() -> Diagnostics {
+fn get_diagnostics(state: State<'_, AppState>) -> Diagnostics {
     let session_type = env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "unknown".to_owned());
     let wayland_available = env::var_os("WAYLAND_DISPLAY").is_some();
-
     let opencode_version = command_version("opencode");
+    let opencode_server_owned = state.owned_server_is_running();
 
     Diagnostics {
         operating_system: env::consts::OS.to_owned(),
@@ -110,6 +136,7 @@ fn get_diagnostics() -> Diagnostics {
         opencode_installed: opencode_version.is_some(),
         opencode_version,
         opencode_server_reachable: opencode_server_is_reachable(),
+        opencode_server_owned,
     }
 }
 
@@ -125,14 +152,9 @@ fn start_opencode_server(state: State<'_, AppState>) -> Result<String, String> {
         "OpenCode was not found in PATH. Install OpenCode first, then refresh diagnostics.".to_owned()
     })?;
 
+    let port = OPENCODE_PORT.to_string();
     let child = Command::new("opencode")
-        .args([
-            "serve",
-            "--hostname",
-            OPENCODE_HOST,
-            "--port",
-            &OPENCODE_PORT.to_string(),
-        ])
+        .args(["serve", "--hostname", OPENCODE_HOST, "--port", port.as_str()])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
