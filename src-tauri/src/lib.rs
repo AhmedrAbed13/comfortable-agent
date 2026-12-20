@@ -1,6 +1,8 @@
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::Serialize;
 use std::{
     env,
+    io::{BufReader, Read},
     net::{SocketAddr, TcpStream},
     path::PathBuf,
     process::{Child, Command, Stdio},
@@ -8,7 +10,9 @@ use std::{
     thread,
     time::Duration,
 };
-use tauri::{Manager, RunEvent, State};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+
+mod screen_capture;
 
 const OPENCODE_HOST: &str = "127.0.0.1";
 const OPENCODE_PORT: u16 = 4096;
@@ -16,9 +20,21 @@ const OPENCODE_PORT: u16 = 4096;
 #[derive(Default)]
 struct AppState {
     owned_opencode: Mutex<Option<Child>>,
+    screen_capture: Mutex<Option<Child>>,
 }
 
 impl AppState {
+    fn stop_screen_capture(&self) {
+        let Ok(mut guard) = self.screen_capture.lock() else {
+            return;
+        };
+
+        if let Some(mut child) = guard.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+
     fn stop_owned_server(&self) {
         let Ok(mut guard) = self.owned_opencode.lock() else {
             return;
@@ -215,13 +231,132 @@ fn stop_opencode_server(state: State<'_, AppState>) -> Result<String, String> {
     }
 }
 
+
+#[tauri::command]
+fn start_screen_capture(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
+    let mut guard = state
+        .screen_capture
+        .lock()
+        .map_err(|_| "The screen capture process manager is unavailable.".to_owned())?;
+
+    if let Some(mut previous) = guard.take() {
+        match previous.try_wait() {
+            Ok(None) => {
+                *guard = Some(previous);
+                return Err("Screen sharing is already active.".to_owned());
+            }
+            Ok(Some(_)) => {}
+            Err(error) => {
+                return Err(format!("Could not inspect the previous capture process: {error}"));
+            }
+        }
+    }
+
+    let executable = env::current_exe()
+        .map_err(|error| format!("Could not locate the application executable: {error}"))?;
+
+    let mut child = Command::new(executable)
+        .arg("--screen-capture-worker")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("Could not start the screen capture worker: {error}"))?;
+
+    let stdout = match child.stdout.take() {
+        Some(stdout) => stdout,
+        None => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("The capture worker did not provide a frame stream.".to_owned());
+        }
+    };
+    let stderr = child.stderr.take();
+    let process_id = child.id();
+    *guard = Some(child);
+    drop(guard);
+
+    std::thread::spawn(move || {
+        let mut reader = BufReader::new(stdout);
+        loop {
+            let mut length_bytes = [0_u8; 4];
+            if reader.read_exact(&mut length_bytes).is_err() {
+                break;
+            }
+
+            let frame_length = u32::from_le_bytes(length_bytes) as usize;
+            if frame_length == 0 || frame_length > 24 * 1024 * 1024 {
+                let _ = app.emit(
+                    "screen-error",
+                    "The screen capture worker sent an invalid frame.",
+                );
+                break;
+            }
+
+            let mut jpeg = vec![0_u8; frame_length];
+            if reader.read_exact(&mut jpeg).is_err() {
+                break;
+            }
+
+            let data_url = format!("data:image/jpeg;base64,{}", BASE64.encode(jpeg));
+            if app.emit("screen-frame", data_url).is_err() {
+                break;
+            }
+        }
+
+        if let Some(stderr) = stderr {
+            let mut error_output = String::new();
+            let mut error_reader = BufReader::new(stderr);
+            let _ = error_reader.read_to_string(&mut error_output);
+            let message = error_output
+                .lines()
+                .filter(|line| !line.trim().is_empty())
+                .last()
+                .unwrap_or_default()
+                .to_owned();
+            if !message.is_empty() {
+                let _ = app.emit("screen-error", message);
+            }
+        }
+
+        let _ = app.emit("screen-ended", ());
+    });
+
+    Ok(format!(
+        "Screen sharing requested. Approve the source in the system dialog (worker {process_id})."
+    ))
+}
+
+#[tauri::command]
+fn stop_screen_capture(state: State<'_, AppState>) -> Result<String, String> {
+    let mut guard = state
+        .screen_capture
+        .lock()
+        .map_err(|_| "The screen capture process manager is unavailable.".to_owned())?;
+
+    match guard.take() {
+        Some(mut child) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Ok("Screen sharing has been stopped.".to_owned())
+        }
+        None => Ok("No screen-sharing process is active.".to_owned()),
+    }
+}
+
+pub fn run_screen_capture_worker() {
+    screen_capture::run_worker();
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_diagnostics,
             start_opencode_server,
-            stop_opencode_server
+            stop_opencode_server,
+            start_screen_capture,
+            stop_screen_capture
         ])
         .build(tauri::generate_context!())
         .expect("error while building Comfortable Agent");
@@ -229,6 +364,7 @@ pub fn run() {
     app.run(|app_handle, event| {
         if matches!(event, RunEvent::Exit) {
             if let Some(state) = app_handle.try_state::<AppState>() {
+                state.stop_screen_capture();
                 state.stop_owned_server();
             }
         }
