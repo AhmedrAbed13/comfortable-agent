@@ -2,45 +2,54 @@
 
 ## Product shape
 
-Comfortable Agent is a local desktop application. Its user interface, Linux integration layer, and agent-engine adapters are separate so that screen capture, input control, and model providers can evolve independently.
+Comfortable Agent is a local desktop application. Its UI, Linux integration layer, and agent-engine adapter are separate so screen capture, input control, and model providers can evolve independently.
 
     Tauri desktop UI (status, live view, task panel)
                        |
                 Tauri commands/events
                        |
                    Rust core
-             diagnostics and lifecycle
+          diagnostics, process lifecycle,
+              capture worker, API adapter
                 /             \
                /               \
     Linux desktop layer      Agent engine layer
-    XDG Portal / PipeWire    OpenCode adapter
-    RemoteDesktop / EIS     future adapters
+    XDG Portal / PipeWire    OpenCode local HTTP API
+    RemoteDesktop / EIS     future provider adapters
 
 ## Screen capture path
 
-The planned capture flow is:
+The current implementation follows this flow:
 
 1. The user explicitly selects Share screen.
-2. The app asks the XDG ScreenCast portal to create a session.
+2. A separate worker asks the XDG ScreenCast portal to create a session.
 3. The desktop displays its native source-selection and permission UI.
-4. The approved PipeWire stream is consumed by the native capture worker.
-5. Frames are delivered to the UI through a bounded, back-pressure-aware channel.
-6. Stopping or closing the app closes the portal session and releases the PipeWire resources.
+4. The worker consumes the approved PipeWire stream.
+5. Supported shared-memory BGRA/BGRx/RGBA/RGBx frames are converted to RGB and JPEG.
+6. JPEG frames are sent to the Tauri process and emitted to the UI as screen-frame events.
+7. The user can stop capture from the visible Stop control; closing the app also stops the worker.
 
-The UI must not simulate a live feed with repeated screenshots. Frame rate, resolution, and analysis cadence should be independently configurable.
-
-## Input-control path
-
-Input control will use the XDG RemoteDesktop portal and an EIS/libei-compatible backend where available. The application must obtain explicit permission, display a persistent active-control state, and stop sending events immediately when control is revoked or the stop action is used.
-
-No hidden startup, stealth persistence, or remote-control listener is part of the design.
+DMA-BUF-only buffers are skipped in this initial implementation. The current preview is a live frame stream, but it is not yet an AI video-analysis pipeline. The task composer can attach the current displayed frame when the user enables that option.
 
 ## Agent engine path
 
-The UI talks to a Rust engine interface, not directly to a particular model provider. The first integration is OpenCode's local HTTP server. The server launcher binds to 127.0.0.1; it is started only after the user presses Connect.
+The UI talks to Rust commands rather than calling OpenCode directly. The initial adapter:
 
-Future adapters may support other local agent engines without changing the capture subsystem.
+1. Checks whether an OpenCode server is reachable on 127.0.0.1:4096.
+2. Starts `opencode serve` only after the user chooses Connect, if no server is already running.
+3. Tracks and stops only the child process started by this app.
+4. Creates or reuses an OpenCode session.
+5. Sends the task and optional approved screen frame to the session prompt endpoint.
+6. Waits for the task to finish and displays the latest assistant text.
 
-## Current implementation boundary
+The current adapter waits for the response rather than streaming tokens into the UI. The model/provider used by OpenCode depends on the user's OpenCode configuration.
 
-The initial code contains the Tauri shell, basic environment diagnostics, and an opt-in OpenCode server process manager. It does not yet consume PipeWire frames, expose a screen preview, send agent prompts, or inject input events. Those features remain disabled until their complete permission and lifecycle paths are implemented.
+## Input-control path
+
+Input control is not implemented yet. The planned backend uses the XDG RemoteDesktop portal and an EIS/libei-compatible event path where available. It must obtain explicit permission, display a persistent active-control state, and stop sending events immediately when access is revoked or the emergency stop is used.
+
+No hidden startup, stealth persistence, or remote-control listener is part of the design.
+
+## Validation boundary
+
+The screen-capture and OpenCode paths are initial implementations. CI checks formatting, compilation, tests, and Linux packaging, but passing CI cannot replace testing the actual portal and PipeWire behavior on the target desktop session. The first supported validation target is Linux Mint GNOME; Wayland and X11 behavior must be tested separately.
