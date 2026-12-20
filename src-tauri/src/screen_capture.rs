@@ -336,3 +336,56 @@ pub fn run_worker() {
         std::process::exit(1);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converts_bgrx_pixels_to_rgb() {
+        let source = [10, 20, 30, 255];
+        let rgb = convert_to_rgb(
+            &source,
+            0,
+            source.len(),
+            4,
+            1,
+            1,
+            spa::param::video::VideoFormat::BGRx,
+        );
+
+        assert_eq!(rgb, Some(vec![30, 20, 10]));
+    }
+
+    #[test]
+    fn rejects_a_frame_with_an_invalid_stride() {
+        let source = [10, 20, 30, 255];
+        let rgb = convert_to_rgb(
+            &source,
+            0,
+            source.len(),
+            3,
+            1,
+            1,
+            spa::param::video::VideoFormat::BGRx,
+        );
+
+        assert_eq!(rgb, None);
+    }
+
+    #[test]
+    fn rejects_a_frame_with_insufficient_buffer_data() {
+        let source = [10, 20, 30];
+        let rgb = convert_to_rgb(
+            &source,
+            0,
+            source.len(),
+            4,
+            1,
+            1,
+            spa::param::video::VideoFormat::BGRx,
+        );
+
+        assert_eq!(rgb, None);
+    }
+}
