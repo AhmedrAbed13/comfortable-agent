@@ -123,6 +123,12 @@
                     <label class="include-screen-option"><input id="includeScreen" type="checkbox" checked disabled /> Include current screen when sharing is active</label>
                     <span id="taskStatus">Connect OpenCode to begin</span>
                   </div>
+                  <div class="live-feed-controls">
+                    <input id="observationGoal" type="text" maxlength="2000" value="Observe my desktop and report important changes." placeholder="What should the agent watch for?" disabled />
+                    <button id="startObservationButton" type="button" disabled>Start live feed</button>
+                    <button id="stopObservationButton" type="button" disabled>Stop feed</button>
+                  </div>
+                  <div class="live-feed-status" id="observationStatus">Live feed to agent is off. Screen preview alone does not send frames to OpenCode.</div>
                 </form>
               </article>
             </div>
