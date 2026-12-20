@@ -73,22 +73,27 @@
                 <div class="panel-heading">
                   <div>
                     <div class="panel-title-row"><span class="live-symbol"></span><h2>Desktop view</h2></div>
-                    <p class="panel-subtitle">A real-time view of your screen will appear here.</p>
+                    <p class="panel-subtitle">Share a screen or window through the Linux system permission dialog.</p>
                   </div>
-                  <span class="state-pill neutral" id="captureState">NOT SHARING</span>
+                  <div class="screen-actions">
+                    <button class="share-button" id="startCaptureButton" type="button" disabled>Share screen</button>
+                    <button class="stop-share-button" id="stopCaptureButton" type="button" disabled>Stop</button>
+                    <span class="state-pill neutral" id="captureState">NOT SHARING</span>
+                  </div>
                 </div>
                 <div class="screen-stage">
                   <div class="screen-orbit orbit-one"></div>
                   <div class="screen-orbit orbit-two"></div>
+                  <img class="screen-image" id="screenImage" alt="Live view of the screen or window you selected in the Linux sharing dialog" />
                   <div class="screen-placeholder">
                     <div class="monitor-icon">
                       <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5.5" y="7" width="37" height="27" rx="4"/><path d="M18 41h12M24 34v7M13 15h22"/></svg>
                     </div>
                     <h3>Your desktop stays yours.</h3>
-                    <p>Screen sharing is not active. When the capture feature is ready, your desktop will ask you to choose what to share.</p>
-                    <span class="permission-note"><span class="tiny-lock">⌑</span> No capture is running</span>
+                    <p>Nothing is being captured. Press Share screen to open Linux’s native source picker and approve a monitor or window.</p>
+                    <span class="permission-note"><span class="tiny-lock">⌑</span> Capture starts only after your approval</span>
                   </div>
-                  <div class="screen-footer"><span><i></i> Waiting for screen permission</span><span>LIVE VIEW · COMING NEXT</span></div>
+                  <div class="screen-footer"><span id="screenStatusText"><i></i> Waiting for your permission</span><span id="screenFrameRate">PIPEWIRE · READY WHEN APPROVED</span></div>
                 </div>
               </article>
 
