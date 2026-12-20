@@ -11,6 +11,7 @@ let frameCount = 0;
 let frameWindowStarted = Date.now();
 let agentConnected = false;
 let taskSending = false;
+let observerActive = false;
 
 function showToast(message, kind = "info") {
   const toast = $("toast");
@@ -44,6 +45,9 @@ function renderCaptureState() {
   $("stopCaptureButton").disabled =
     !invoke || (!captureActive && !captureRequesting);
   $("includeScreen").disabled = !agentConnected || !captureActive;
+  $("observationGoal").disabled = !agentConnected || !captureActive || observerActive;
+  $("startObservationButton").disabled = !agentConnected || !captureActive || observerActive;
+  $("stopObservationButton").disabled = !observerActive;
 
   $("screenStatusText").innerHTML = captureActive
     ? "<i></i> Screen stream active"
@@ -97,6 +101,27 @@ async function installCaptureListeners() {
     await listen("screen-ended", () => {
       captureActive = false;
       captureRequesting = false;
+      observerActive = false;
+      $("observationStatus").textContent = "Screen stream ended; live feed to agent stopped.";
+      renderCaptureState();
+    });
+
+    await listen("agent-observation", (event) => {
+      if (typeof event.payload === "string" && event.payload.trim()) {
+        addChatMessage("assistant", event.payload);
+      }
+    });
+
+    await listen("observation-error", (event) => {
+      observerActive = false;
+      $("observationStatus").textContent = "Live feed stopped because the agent connection reported an error.";
+      renderCaptureState();
+      if (event.payload) showToast(String(event.payload), "error");
+    });
+
+    await listen("observation-ended", () => {
+      observerActive = false;
+      $("observationStatus").textContent = "Live feed to agent is off. Screen sharing may remain active.";
       renderCaptureState();
     });
 
@@ -114,8 +139,11 @@ function setAgentConnected(connected) {
   $("sendTaskButton").disabled = !connected || taskSending;
   $("includeScreen").disabled = !connected || !captureActive;
   $("taskStatus").textContent = connected
-    ? (captureActive ? "OpenCode connected · screen available" : "OpenCode connected")
+    ? (captureActive ? "OpenCode connected · screen stream available" : "OpenCode connected")
     : "Connect OpenCode to begin";
+  $("observationGoal").disabled = !connected || !captureActive || observerActive;
+  $("startObservationButton").disabled = !connected || !captureActive || observerActive;
+  $("stopObservationButton").disabled = !observerActive;
   $("connectButton").disabled = connected;
   $("connectButton").textContent = connected ? "Agent connected" : "Connect OpenCode";
 }
@@ -233,6 +261,45 @@ async function stopScreenCapture() {
   }
 }
 
+async function startLiveObservation() {
+  if (!invoke || !agentConnected || !captureActive || observerActive) return;
+  const objective = $("observationGoal").value.trim();
+  if (!objective) {
+    showToast("Describe what the agent should watch for.", "error");
+    return;
+  }
+
+  $("startObservationButton").disabled = true;
+  $("observationStatus").textContent = "Connecting the live PipeWire feed to OpenCode…";
+  try {
+    const message = await invoke("start_live_observation", { objective });
+    observerActive = true;
+    $("observationStatus").textContent = "LIVE TO AGENT · newest frames are forwarded as the model processes them.";
+    renderCaptureState();
+    showToast(message, "success");
+  } catch (error) {
+    observerActive = false;
+    $("observationStatus").textContent = "Live feed could not be started.";
+    renderCaptureState();
+    showToast(String(error), "error");
+  }
+}
+
+async function stopLiveObservation() {
+  if (!invoke || !observerActive) return;
+  $("stopObservationButton").disabled = true;
+  try {
+    const message = await invoke("stop_live_observation");
+    observerActive = false;
+    $("observationStatus").textContent = "Live feed to agent is off. Screen sharing remains active.";
+    renderCaptureState();
+    showToast(message, "success");
+  } catch (error) {
+    showToast(String(error), "error");
+    renderCaptureState();
+  }
+}
+
 async function connectOpenCode() {
   $("connectButton").disabled = true;
   $("connectionMessage").textContent = "Starting or checking OpenCode…";
@@ -308,6 +375,8 @@ $("stopCaptureButton").addEventListener("click", stopScreenCapture);
 $("connectButton").addEventListener("click", connectOpenCode);
 $("stopButton").addEventListener("click", stopOpenCode);
 $("taskForm").addEventListener("submit", sendTask);
+$("startObservationButton").addEventListener("click", startLiveObservation);
+$("stopObservationButton").addEventListener("click", stopLiveObservation);
 
 installCaptureListeners();
 refreshDiagnostics();
