@@ -119,11 +119,86 @@ impl AppState {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ApprovedDesktopAction {
+    OpenApp { app: String },
+    RunCommand { command: String },
     Move { x: i32, y: i32 },
     Click { button: String },
     Scroll { direction: String, amount: i32 },
     Type { text: String },
     Key { key: String },
+}
+
+
+fn open_allowed_app(app: &str) -> Result<(), String> {
+    match app {
+        "files" => {
+            let home = env::var_os("HOME")
+                .ok_or_else(|| "The home directory could not be determined.".to_owned())?;
+            Command::new("xdg-open").arg(home)
+                .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+                .spawn().map(|_| ())
+                .map_err(|error| format!("Could not open the file manager: {error}"))
+        }
+        "browser" => Command::new("xdg-open").arg("https://www.google.com/")
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+            .spawn().map(|_| ())
+            .map_err(|error| format!("Could not open the default browser: {error}")),
+        "terminal" => {
+            let terminal = ["x-terminal-emulator", "gnome-terminal", "kgx", "konsole", "xfce4-terminal"]
+                .into_iter().find(|candidate| executable_in_path(candidate))
+                .ok_or_else(|| "No supported terminal emulator was found.".to_owned())?;
+            Command::new(terminal).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+                .spawn().map(|_| ())
+                .map_err(|error| format!("Could not open the terminal: {error}"))
+        }
+        _ => Err("Only Files, the default browser, and the terminal can be opened.".to_owned()),
+    }
+}
+
+fn safe_command_parts(command: &str) -> Option<(&'static str, &'static [&'static str])> {
+    match command {
+        "pwd" => Some(("pwd", &[])),
+        "ls" => Some(("ls", &[])),
+        "ls -la" => Some(("ls", &["-la"])),
+        "whoami" => Some(("whoami", &[])),
+        "uname -a" => Some(("uname", &["-a"])),
+        "df -h" => Some(("df", &["-h"])),
+        "free -h" => Some(("free", &["-h"])),
+        "date" => Some(("date", &[])),
+        "git --version" => Some(("git", &["--version"])),
+        "cargo --version" => Some(("cargo", &["--version"])),
+        "rustc --version" => Some(("rustc", &["--version"])),
+        "node --version" => Some(("node", &["--version"])),
+        "npm --version" => Some(("npm", &["--version"])),
+        "python3 --version" => Some(("python3", &["--version"])),
+        "opencode --version" => Some(("opencode", &["--version"])),
+        _ => None,
+    }
+}
+
+fn run_safe_command(command: &str) -> Result<String, String> {
+    let (program, args) = safe_command_parts(command).ok_or_else(|| {
+        "That command is not on the built-in safe-command list. Arbitrary shell commands, scripts, sudo, and command chaining are disabled.".to_owned()
+    })?;
+    let mut process = Command::new(program);
+    process.args(args).stdin(Stdio::null());
+    if let Some(home) = env::var_os("HOME") {
+        process.current_dir(home);
+    }
+    let output = process.output()
+        .map_err(|error| format!("Could not run '{command}': {error}"))?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let combined = format!("{stdout}{stderr}");
+    let shown: String = combined.chars().take(3500).collect();
+    if !output.status.success() {
+        return Err(format!("Command '{command}' exited with {}.\\n{}", output.status, shown));
+    }
+    Ok(format!("$ {command}\\n{}", if shown.trim().is_empty() {
+        "(completed with no output)".to_owned()
+    } else {
+        shown
+    }))
 }
 
 fn enigo_key(name: &str) -> Result<Key, String> {
@@ -197,6 +272,7 @@ fn execute_approved_actions(
     }
 
     let epoch = state.desktop_control_epoch.load(Ordering::SeqCst);
+    let mut action_notes = Vec::new();
     for (index, action) in actions.iter().enumerate() {
         if state.desktop_control_epoch.load(Ordering::SeqCst) != epoch {
             return Err("The action plan was stopped by the emergency stop.".to_owned());
@@ -209,11 +285,27 @@ fn execute_approved_actions(
         if state.desktop_control_epoch.load(Ordering::SeqCst) != epoch {
             return Err("The action plan was stopped by the emergency stop.".to_owned());
         }
+        match action {
+            ApprovedDesktopAction::OpenApp { app } => {
+                drop(guard);
+                open_allowed_app(app)?;
+                action_notes.push(format!("Opened app: {app}"));
+                continue;
+            }
+            ApprovedDesktopAction::RunCommand { command } => {
+                drop(guard);
+                action_notes.push(run_safe_command(command)?);
+                continue;
+            }
+            _ => {}
+        }
+
         let controller = guard.as_mut().ok_or_else(|| {
             "Enable desktop control and approve the Linux permission dialog first.".to_owned()
         })?;
 
         let result = match action {
+            ApprovedDesktopAction::OpenApp { .. } | ApprovedDesktopAction::RunCommand { .. } => unreachable!(),
             ApprovedDesktopAction::Move { x, y } => {
                 if !(0..=20000).contains(x) || !(0..=20000).contains(y) {
                     return Err(format!(
@@ -283,10 +375,8 @@ fn execute_approved_actions(
         }
     }
 
-    Ok(format!(
-        "Executed {} user-approved desktop actions.",
-        actions.len()
-    ))
+    let summary = format!("Executed {} user-approved desktop actions.", actions.len());
+    if action_notes.is_empty() { Ok(summary) } else { Ok(format!("{summary}\\n\\n{}", action_notes.join("\\n\\n"))) }
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -621,7 +711,7 @@ fn send_agent_message(
         .ok_or_else(|| "Connect OpenCode before sending a task.".to_owned())?;
 
     let client = build_opencode_client(Duration::from_secs(600))?;
-    let action_protocol = "Safety boundary: Do not help locate, access, compare, or use weapons, drugs, dangerous substances, intoxicants, gambling or betting services, or dangerous challenges/stunts. Do not help bypass age limits, safety rules, identity checks, laws, or adult supervision. If asked, refuse briefly and offer safe, general information. Never enter passwords or sensitive credentials. Desktop interaction protocol: You cannot directly control the computer. If completing the user's requested task requires mouse or keyboard input, propose a short plan using exactly one marker block: <COMFORTABLE_ACTIONS>[{\"type\":\"move\",\"x\":500,\"y\":300},{\"type\":\"click\",\"button\":\"left\"},{\"type\":\"type\",\"text\":\"example\"},{\"type\":\"key\",\"key\":\"enter\"},{\"type\":\"scroll\",\"direction\":\"down\",\"amount\":3}]</COMFORTABLE_ACTIONS>. Use only move, click (left/right/middle), type (max 160 characters), key (enter, tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown), and scroll (up/down/left/right, amount 1-12). Maximum 20 actions. Never claim an action was performed. The application displays the plan and requires the user to approve it before any input is sent. Never include password entry, payment, purchases, account changes, or destructive actions in a proposed plan. If no input is needed, do not include the marker.";
+    let action_protocol = "Safety boundary: Do not help locate, access, compare, or use weapons, drugs, dangerous substances, intoxicants, gambling or betting services, or dangerous challenges/stunts. Do not help bypass age limits, safety rules, identity checks, laws, or adult supervision. If asked, refuse briefly and offer safe, general information. Never enter passwords or sensitive credentials. Desktop interaction protocol: Propose one <COMFORTABLE_ACTIONS> JSON block of at most 20 actions for user review. Supported: open_app (files, browser, terminal); run_command using only these exact commands: pwd, ls, ls -la, whoami, uname -a, df -h, free -h, date, git --version, cargo --version, rustc --version, node --version, npm --version, python3 --version, opencode --version; move; click (left/right/middle); type (maximum 160 characters); key (enter, tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown); scroll (up/down/left/right, amount 1-12). Never propose arbitrary shell commands, scripts, sudo, command chaining, password entry, payment, purchases, account changes, or destructive actions. The user must approve the exact plan before any input is sent. Never claim an action has happened before approval.";
     let mut payload = json!({
         "text": format!("{prompt}\n\n{action_protocol}")
     });
@@ -896,6 +986,8 @@ fn start_live_observation(
             last_forwarded_at = Some(Instant::now());
             let data_url = format!("data:image/jpeg;base64,{}", BASE64.encode(frame));
             let prompt_text = format!(
+                "You are receiving a continuing live desktop observation feed from the user's actively shared PipeWire stream.\n\nObservation goal: {objective}\n\nCompare this frame with earlier frames and report meaningful changes. Safety boundary: Do not help locate, access, compare, or use weapons, drugs, dangerous substances, intoxicants, gambling, or dangerous challenges. Do not bypass age limits, safety rules, identity checks, laws, or adult supervision. Never enter passwords or sensitive credentials. If desktop interaction is explicitly requested, propose one <COMFORTABLE_ACTIONS> JSON block (maximum 20 items). Supported actions: open_app (files, browser, terminal); run_command limited to exact built-in commands (pwd, ls, ls -la, whoami, uname -a, df -h, free -h, date, git --version, cargo --version, rustc --version, node --version, npm --version, python3 --version, opencode --version); move; click; type (max 160 characters); key; scroll (max 12 steps). Do not propose arbitrary shell commands, scripts, sudo, command chaining, password entry, payments, purchases, account changes, or destructive actions. The user must approve the exact plan before execution. Never claim an action was performed. If nothing relevant changed, reply with exactly [NO_CHANGE]."
+            );
                 "You are receiving a continuing live desktop observation feed. This is the newest frame from the user's actively shared PipeWire stream; intermediate frames may be skipped so you always receive the freshest available view.\n\nObservation goal: {objective}\n\nUse the conversation history to compare this frame with earlier frames. Report only meaningful changes or important findings. Safety boundary: Do not help locate, access, compare, or use weapons, drugs, dangerous substances, intoxicants, gambling or betting services, or dangerous challenges/stunts. Do not help bypass age limits, safety rules, identity checks, laws, or adult supervision. If asked, refuse briefly and offer safe, general information. Never enter passwords or sensitive credentials. If nothing relevant changed, reply with exactly [NO_CHANGE]. If the observation goal explicitly asks for a desktop interaction, propose a short action plan using exactly one <COMFORTABLE_ACTIONS>[{{\"type\":\"move\",\"x\":500,\"y\":300}},{{\"type\":\"click\",\"button\":\"left\"}}]</COMFORTABLE_ACTIONS> marker block, with at most 20 actions. Supported types: move, click (left/right/middle), type (max 160 characters), key (enter, tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown), scroll (up/down/left/right, amount 1-12). Never claim actions were performed. The app requires the user to approve each plan before sending input. Never propose password entry, payments, purchases, account changes, or destructive actions."
             );
             let payload = json!({
@@ -1060,6 +1152,16 @@ mod tests {
             latest_assistant_text(&response).as_deref(),
             Some("Desktop task completed.")
         );
+    }
+
+    #[test]
+    fn safe_command_allowlist_rejects_shell_syntax_and_unlisted_commands() {
+        assert!(safe_command_parts("pwd").is_some());
+        assert!(safe_command_parts("ls -la").is_some());
+        assert!(safe_command_parts("sudo apt install anything").is_none());
+        assert!(safe_command_parts("rm -rf /").is_none());
+        assert!(safe_command_parts("ls; whoami").is_none());
+        assert!(safe_command_parts("bash -c id").is_none());
     }
 
     #[test]
