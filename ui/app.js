@@ -369,7 +369,7 @@ async function sendTask(event) {
       : "OpenCode connected";
   }
 }
-\n$("refreshButton").addEventListener("click", refreshDiagnostics);
+$("refreshButton").addEventListener("click", refreshDiagnostics);
 $("startCaptureButton").addEventListener("click", startScreenCapture);
 $("stopCaptureButton").addEventListener("click", stopScreenCapture);
 $("connectButton").addEventListener("click", connectOpenCode);
