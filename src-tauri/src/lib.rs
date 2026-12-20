@@ -243,6 +243,7 @@ fn start_opencode_server(state: State<'_, AppState>) -> Result<String, String> {
 
 #[tauri::command]
 fn stop_opencode_server(state: State<'_, AppState>) -> Result<String, String> {
+    state.stop_live_observer();
     let mut guard = state
         .owned_opencode
         .lock()
