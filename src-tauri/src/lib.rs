@@ -128,7 +128,6 @@ enum ApprovedDesktopAction {
     Key { key: String },
 }
 
-
 fn open_allowed_app(app: &str) -> Result<(), String> {
     match app {
         "files" => {
@@ -213,13 +212,19 @@ fn run_safe_command(command: &str) -> Result<String, String> {
     let combined = format!("{stdout}{stderr}");
     let shown: String = combined.chars().take(3500).collect();
     if !output.status.success() {
-        return Err(format!("Command '{command}' exited with {}.\n{}", output.status, shown));
+        return Err(format!(
+            "Command '{command}' exited with {}.\n{}",
+            output.status, shown
+        ));
     }
-    Ok(format!("$ {command}\n{}", if shown.trim().is_empty() {
-        "(completed with no output)".to_owned()
-    } else {
-        shown
-    }))
+    Ok(format!(
+        "$ {command}\n{}",
+        if shown.trim().is_empty() {
+            "(completed with no output)".to_owned()
+        } else {
+            shown
+        }
+    ))
 }
 
 fn enigo_key(name: &str) -> Result<Key, String> {
@@ -331,8 +336,9 @@ fn execute_approved_actions(
         })?;
 
         let result = match action {
-            ApprovedDesktopAction::OpenApp { .. }
-            | ApprovedDesktopAction::RunCommand { .. } => unreachable!(),
+            ApprovedDesktopAction::OpenApp { .. } | ApprovedDesktopAction::RunCommand { .. } => {
+                unreachable!()
+            }
             ApprovedDesktopAction::Move { x, y } => {
                 if !(0..=20000).contains(x) || !(0..=20000).contains(y) {
                     return Err(format!(
@@ -406,10 +412,7 @@ fn execute_approved_actions(
     if action_notes.is_empty() {
         Ok(summary)
     } else {
-        Ok(format!(
-            "{summary}\n\n{}",
-            action_notes.join("\n\n")
-        ))
+        Ok(format!("{summary}\n\n{}", action_notes.join("\n\n")))
     }
 }
 #[derive(Serialize)]
