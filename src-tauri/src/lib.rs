@@ -134,21 +134,40 @@ fn open_allowed_app(app: &str) -> Result<(), String> {
         "files" => {
             let home = env::var_os("HOME")
                 .ok_or_else(|| "The home directory could not be determined.".to_owned())?;
-            Command::new("xdg-open").arg(home)
-                .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
-                .spawn().map(|_| ())
+            Command::new("xdg-open")
+                .arg(home)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map(|_| ())
                 .map_err(|error| format!("Could not open the file manager: {error}"))
         }
-        "browser" => Command::new("xdg-open").arg("https://www.google.com/")
-            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
-            .spawn().map(|_| ())
+        "browser" => Command::new("xdg-open")
+            .arg("https://www.google.com/")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map(|_| ())
             .map_err(|error| format!("Could not open the default browser: {error}")),
         "terminal" => {
-            let terminal = ["x-terminal-emulator", "gnome-terminal", "kgx", "konsole", "xfce4-terminal"]
-                .into_iter().find(|candidate| executable_in_path(candidate))
-                .ok_or_else(|| "No supported terminal emulator was found.".to_owned())?;
-            Command::new(terminal).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
-                .spawn().map(|_| ())
+            let terminal = [
+                "x-terminal-emulator",
+                "gnome-terminal",
+                "kgx",
+                "konsole",
+                "xfce4-terminal",
+            ]
+            .into_iter()
+            .find(|candidate| executable_in_path(candidate))
+            .ok_or_else(|| "No supported terminal emulator was found.".to_owned())?;
+            Command::new(terminal)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map(|_| ())
                 .map_err(|error| format!("Could not open the terminal: {error}"))
         }
         _ => Err("Only Files, the default browser, and the terminal can be opened.".to_owned()),
@@ -178,7 +197,8 @@ fn safe_command_parts(command: &str) -> Option<(&'static str, &'static [&'static
 
 fn run_safe_command(command: &str) -> Result<String, String> {
     let (program, args) = safe_command_parts(command).ok_or_else(|| {
-        "That command is not on the built-in safe-command list. Arbitrary shell commands, scripts, sudo, and command chaining are disabled.".to_owned()
+        "That command is not on the built-in safe-command list. Arbitrary shell commands, scripts, sudo, and command chaining are disabled."
+            .to_owned()
     })?;
     let mut process = Command::new(program);
     process.args(args).stdin(Stdio::null());
@@ -195,7 +215,7 @@ fn run_safe_command(command: &str) -> Result<String, String> {
     if !output.status.success() {
         return Err(format!("Command '{command}' exited with {}.\n{}", output.status, shown));
     }
-    Ok(format!("$ {command}\\n{}", if shown.trim().is_empty() {
+    Ok(format!("$ {command}\n{}", if shown.trim().is_empty() {
         "(completed with no output)".to_owned()
     } else {
         shown
@@ -287,7 +307,9 @@ fn execute_approved_actions(
             return Err("The action plan was stopped by the emergency stop.".to_owned());
         }
         if guard.is_none() {
-            return Err("Enable desktop control and approve the Linux permission dialog first.".to_owned());
+            return Err(
+                "Enable desktop control and approve the Linux permission dialog first.".to_owned(),
+            );
         }
         match action {
             ApprovedDesktopAction::OpenApp { app } => {
@@ -309,7 +331,8 @@ fn execute_approved_actions(
         })?;
 
         let result = match action {
-            ApprovedDesktopAction::OpenApp { .. } | ApprovedDesktopAction::RunCommand { .. } => unreachable!(),
+            ApprovedDesktopAction::OpenApp { .. }
+            | ApprovedDesktopAction::RunCommand { .. } => unreachable!(),
             ApprovedDesktopAction::Move { x, y } => {
                 if !(0..=20000).contains(x) || !(0..=20000).contains(y) {
                     return Err(format!(
@@ -380,7 +403,14 @@ fn execute_approved_actions(
     }
 
     let summary = format!("Executed {} user-approved desktop actions.", actions.len());
-    if action_notes.is_empty() { Ok(summary) } else { Ok(format!("{summary}\n\n{}", action_notes.join("\n\n"))) }
+    if action_notes.is_empty() {
+        Ok(summary)
+    } else {
+        Ok(format!(
+            "{summary}\n\n{}",
+            action_notes.join("\n\n")
+        ))
+    }
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
