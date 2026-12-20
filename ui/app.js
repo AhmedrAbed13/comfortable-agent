@@ -274,7 +274,7 @@ async function startLiveObservation() {
   try {
     const message = await invoke("start_live_observation", { objective });
     observerActive = true;
-    $("observationStatus").textContent = "LIVE TO AGENT · newest frames are forwarded as the model processes them.";
+    $("observationStatus").textContent = "LIVE TO AGENT · up to 2 fresh frames/sec, limited by model speed.";
     renderCaptureState();
     showToast(message, "success");
   } catch (error) {
