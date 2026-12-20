@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap distinguishes implemented code from platform validation and the remaining privileged-control work.
+This roadmap distinguishes implemented code from platform validation and the remaining release work.
 
 ## Milestone 1 — Desktop foundation
 
@@ -10,7 +10,7 @@ This roadmap distinguishes implemented code from platform validation and the rem
 - [x] Linux session, portal, and runtime diagnostics.
 - [x] Opt-in OpenCode server lifecycle bound to loopback.
 - [x] OpenCode session creation and task request/response adapter.
-- [ ] CI build and package verification on Linux (currently validating Debian and AppImage bundling).
+- [x] CI formatting, JavaScript syntax, compilation, and unit-test checks.\n- [x] Debian and AppImage package generation and artifact upload in CI.
 
 ## Milestone 2 — Real screen streaming
 
@@ -50,11 +50,11 @@ This roadmap distinguishes implemented code from platform validation and the rem
 
 ## Milestone 5 — Releases
 
-- [ ] Produce Debian and AppImage packages in CI (build pipeline is active; successful artifact upload is still pending).
+- [x] Produce and upload Debian and AppImage packages in CI.
 - [ ] Install and smoke-test the generated packages on a clean Linux environment.
 - [ ] Add checksums and release notes.
 - [ ] Document installation and troubleshooting for Linux Mint.
 
 ## Current release boundary
 
-The repository is an active development build, not a finished desktop agent. Screen capture and OpenCode task messaging have initial implementations, but they still need real-device validation. The agent cannot yet control the mouse or keyboard.
+The repository is an active development build, not a fully validated release. The agent can propose bounded app launches and desktop input actions, but each plan requires explicit user approval. The command runner is an exact-match diagnostic allowlist, not an arbitrary shell. Screen capture and RemoteDesktop/libei input still need real-device testing on the target desktop.
