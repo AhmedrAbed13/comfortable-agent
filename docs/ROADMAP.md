@@ -43,6 +43,8 @@ This roadmap distinguishes implemented code from platform validation and the rem
 - [x] Integrate the initial EIS/libei input path.
 - [x] Add a persistent active-control indicator and emergency stop.
 - [x] Require explicit in-app approval before each bounded agent action sequence.
+- [x] Allowlist launching Files, the default browser, and a terminal.
+- [x] Restrict process execution to exact built-in diagnostic commands without invoking a shell.
 - [ ] Validate pointer, keyboard, and text entry on supported GNOME Wayland sessions.
 - [ ] Add tested X11 and additional compositor support or clearly detect unsupported sessions.
 
