@@ -39,11 +39,12 @@ This roadmap distinguishes implemented code from platform validation and the rem
 
 ## Milestone 4 — Permissioned desktop interaction
 
-- [ ] Request RemoteDesktop access explicitly through the desktop portal.
-- [ ] Integrate an EIS/libei-compatible event path.
-- [ ] Add a persistent active-control indicator and emergency stop.
-- [ ] Require a clear user confirmation before each agent-controlled action sequence.
-- [ ] Test Wayland/GNOME behavior and document unsupported environments.
+- [x] Request RemoteDesktop access through the desktop portal after an explicit Enable control action.
+- [x] Integrate the initial EIS/libei input path.
+- [x] Add a persistent active-control indicator and emergency stop.
+- [x] Require explicit in-app approval before each bounded agent action sequence.
+- [ ] Validate pointer, keyboard, and text entry on supported GNOME Wayland sessions.
+- [ ] Add tested X11 and additional compositor support or clearly detect unsupported sessions.
 
 ## Milestone 5 — Releases
 
