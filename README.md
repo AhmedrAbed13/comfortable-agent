@@ -1,2 +1,103 @@
-# comfortable-agent
-An open-source Linux desktop AI agent featuring real-time screen streaming, intelligent visual understanding, and user-authorized mouse and keyboard control.
+# Comfortable Agent
+
+**A lightweight, open-source desktop agent for Linux.**
+
+Comfortable Agent is being built to give a local AI agent a clear, responsive view of your desktop and carefully permissioned control of your own computer.
+
+> **Development status:** the first desktop foundation is being assembled. The current code provides a Tauri desktop shell, Linux environment diagnostics, and an opt-in local OpenCode server launcher. Live screen streaming, visual reasoning, and input control are not implemented yet and are intentionally not presented as working features.
+
+## Project goals
+
+- A genuinely live desktop view, not a rapid sequence of screenshots.
+- Screen capture through the desktop's consent-based XDG ScreenCast portal and PipeWire.
+- Explicit, visible, revocable permission before any screen capture or input control.
+- Mouse and keyboard control through supported Linux desktop interfaces, with a prominent stop control.
+- An agent-engine adapter layer, starting with OpenCode and designed to remain replaceable.
+- A responsive interface with low idle resource usage.
+- Public source code, reproducible builds, and clear documentation.
+
+## Current foundation
+
+- [x] Public GitHub repository and MIT license.
+- [x] Tauri 2 + Rust desktop application structure.
+- [x] Lightweight static frontend (no bundled Chromium, no frontend package manager required).
+- [x] Linux desktop/session diagnostics.
+- [x] Opt-in OpenCode server launcher bound to `127.0.0.1` on port `4096`.
+- [x] Stop only the OpenCode child process started by Comfortable Agent.
+- [ ] XDG ScreenCast portal session.
+- [ ] PipeWire frame pipeline and live preview.
+- [ ] OpenCode session and message adapter.
+- [ ] Permissioned RemoteDesktop/EIS input-control adapter.
+- [ ] Linux packaging and release artifacts.
+
+## Technology
+
+| Area | Choice |
+| --- | --- |
+| Desktop shell | [Tauri 2](https://v2.tauri.app/) |
+| Native application logic | Rust |
+| Linux screen capture | XDG Desktop Portal + PipeWire |
+| Linux input control | XDG RemoteDesktop portal + EIS/libei |
+| Initial agent engine | [OpenCode](https://opencode.ai/) local server |
+| Frontend | HTML, CSS, and vanilla JavaScript |
+
+Tauri uses the system WebView on Linux rather than bundling a full browser runtime. The capture and input paths are being designed around desktop portals so the user can approve and revoke access.
+
+## Build on Linux Mint / Ubuntu
+
+Install the Tauri Linux prerequisites:
+
+```bash
+sudo apt update
+sudo apt install -y build-essential curl wget file libssl-dev \
+  libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+```
+
+Install the stable Rust toolchain using the official instructions at <https://www.rust-lang.org/tools/install>, then build:
+
+```bash
+git clone https://github.com/AhmedrAbed13/comfortable-agent.git
+cd comfortable-agent
+cargo tauri build --manifest-path src-tauri/Cargo.toml
+```
+
+To run in development mode, install the Tauri CLI and use:
+
+```bash
+cargo install tauri-cli --version '^2' --locked
+cargo tauri dev --manifest-path src-tauri/Cargo.toml
+```
+
+The Linux build requires WebKitGTK 4.1 and the other system development packages listed in the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+## OpenCode connection
+
+The app does **not** start a server automatically. The user chooses when to connect. The current launcher runs:
+
+```bash
+opencode serve --hostname 127.0.0.1 --port 4096
+```
+
+Binding to loopback keeps the server local to this computer. Comfortable Agent tracks only the child process it starts and does not terminate a separately started OpenCode server.
+
+OpenCode must already be installed and available in `PATH`. See the [OpenCode server documentation](https://opencode.ai/docs/server/).
+
+## Safety and privacy
+
+- No hidden screen recording or background input control.
+- No automatic launch of screen sharing.
+- The user must explicitly start each privileged capability.
+- A visible stop action is a core product requirement.
+- No remote network listener is exposed by the OpenCode launcher.
+- No API keys or credentials belong in this repository.
+- Screen frames and task content should remain local unless the user deliberately chooses an external model/provider.
+
+See [SECURITY.md](SECURITY.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Contributing
+
+Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing changes.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
