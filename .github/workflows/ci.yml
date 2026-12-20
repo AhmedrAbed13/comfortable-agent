@@ -50,6 +50,9 @@ jobs:
       - name: Check formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 
+      - name: Check frontend JavaScript syntax
+        run: node --check ui/app.js
+
       - name: Compile application
         run: cargo check --manifest-path src-tauri/Cargo.toml
 
