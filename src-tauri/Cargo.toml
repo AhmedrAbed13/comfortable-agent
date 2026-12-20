@@ -16,3 +16,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
+ashpd = { version = "0.14.3", features = ["screencast"] }
+pipewire = "0.10.1"
+jpeg-encoder = "0.7.1"
+base64 = "0.22"
+tokio = { version = "1", features = ["full"] }
