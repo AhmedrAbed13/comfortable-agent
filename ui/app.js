@@ -41,6 +41,7 @@ function renderCaptureState() {
     !invoke || !captureAvailable || captureActive || captureRequesting;
   $("stopCaptureButton").disabled =
     !invoke || (!captureActive && !captureRequesting);
+  $("includeScreen").disabled = !agentConnected || !captureActive;
 
   $("screenStatusText").innerHTML = captureActive
     ? "<i></i> Screen stream active"
@@ -232,10 +233,14 @@ async function stopScreenCapture() {
 
 async function connectOpenCode() {
   $("connectButton").disabled = true;
-  $("connectionMessage").textContent = "Starting local OpenCode server…";
+  $("connectionMessage").textContent = "Starting or checking OpenCode…";
   try {
-    const message = await invoke("start_opencode_server");
-    showToast(message, "success");
+    const serverMessage = await invoke("start_opencode_server");
+    $("connectionMessage").textContent = "Creating your OpenCode session…";
+    const sessionMessage = await invoke("connect_agent_session");
+    setAgentConnected(true);
+    $("connectionMessage").textContent = "OpenCode session is ready.";
+    showToast(`${serverMessage} ${sessionMessage}`, "success");
   } catch (error) {
     showToast(String(error), "error");
   } finally {
