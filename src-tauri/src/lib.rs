@@ -231,7 +231,6 @@ fn stop_opencode_server(state: State<'_, AppState>) -> Result<String, String> {
     }
 }
 
-
 #[tauri::command]
 fn start_screen_capture(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
     let mut guard = state
