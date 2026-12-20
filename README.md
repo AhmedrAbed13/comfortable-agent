@@ -4,7 +4,7 @@
 
 Comfortable Agent is being built to give a local AI agent a clear, responsive view of your desktop and carefully permissioned control of your own computer.
 
-> **Development status:** the desktop shell, PipeWire live preview, and an initial live-frame relay into an OpenCode session are implemented in code. The relay forwards the newest frame from the continuous stream whenever the model is ready for another observation; it does not ask the operating system for repeated screenshots. OpenCode currently accepts image messages rather than a native real-time video stream, so model observation is sequential and limited by inference speed. Real-device validation is still required. Mouse and keyboard control are not implemented.
+> **Development status:** the desktop shell, PipeWire live preview, and an initial live-frame relay into an OpenCode session are implemented in code. The relay forwards the newest frame from the continuous stream at up to 2 frames per second whenever the model is ready for another observation; it does not ask the operating system for repeated screenshots. OpenCode currently accepts image messages rather than a native real-time video stream, so model observation is sequential and limited by inference speed. Real-device validation is still required. Mouse and keyboard control are not implemented.
 
 ## Project goals
 
