@@ -4,7 +4,7 @@
 
 Comfortable Agent is being built to give a local AI agent a clear, responsive view of your desktop and carefully permissioned control of your own computer.
 
-> **Development status:** the desktop shell, PipeWire live preview, and an initial live-frame relay into an OpenCode session are implemented in code. The relay forwards the newest frame from the continuous stream at up to 2 frames per second whenever the model is ready for another observation; it does not ask the operating system for repeated screenshots. OpenCode currently accepts image messages rather than a native real-time video stream, so model observation is sequential and limited by inference speed. Real-device validation is still required. Mouse and keyboard control are not implemented.
+> **Development status:** the desktop shell, PipeWire live preview, and an initial live-frame relay into an OpenCode session are implemented in code. The relay forwards the newest frame from the continuous stream at up to 2 frames per second whenever the model is ready for another observation; it does not ask the operating system for repeated screenshots. OpenCode currently accepts image messages rather than a native real-time video stream, so model observation is sequential and limited by inference speed. The first RemoteDesktop/libei input path and action-review UI are now implemented in code: the user must grant OS permission and approve each proposed action plan. The libei path is experimental and still requires real-device validation; this is not yet a verified Skydive-equivalent release.
 
 ## Project goals
 
@@ -29,7 +29,9 @@ Comfortable Agent is being built to give a local AI agent a clear, responsive vi
 - [x] Latest-frame relay from the live stream into the connected OpenCode session.
 - [x] Start/stop controls for live agent observation, with meaningful findings shown in the chat.
 - [x] OpenCode session creation and task messaging adapter (initial implementation).
-- [ ] Permissioned RemoteDesktop/EIS input-control adapter (mouse and keyboard control is not available yet).
+- [x] Initial RemoteDesktop/libei input adapter, enabled only after an explicit user permission request.
+- [x] Bounded action proposals with a review screen, per-plan approval, and emergency stop.
+- [ ] Validate mouse, keyboard, and text entry on supported GNOME Wayland sessions; document unsupported desktops.
 - [ ] Linux packaging and release artifacts.
 
 ## Technology
@@ -52,7 +54,7 @@ Install the Tauri Linux prerequisites:
 ```bash
 sudo apt update
 sudo apt install -y build-essential curl wget file libssl-dev \
-  libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev libpipewire-0.3-dev
+  libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev libpipewire-0.3-dev libxkbcommon-dev
 ```
 
 Install the stable Rust toolchain using the official instructions at <https://www.rust-lang.org/tools/install>, then build:
@@ -89,6 +91,9 @@ OpenCode must already be installed and available in `PATH`. See the [OpenCode se
 ## Safety and privacy
 
 - No hidden screen recording or background input control.
+- Desktop input is disabled by default; the user must enable it through the OS permission dialog.
+- The agent can only submit a bounded proposal; every proposal requires a separate user approval.
+- Emergency stop drops the active input session immediately.
 - No automatic launch of screen sharing.
 - The user must explicitly start each privileged capability.
 - A visible stop action is a core product requirement.
