@@ -4,11 +4,11 @@
 
 Comfortable Agent is being built to give a local AI agent a clear, responsive view of your desktop and carefully permissioned control of your own computer.
 
-> **Development status:** the first desktop foundation is being assembled. The current code provides a Tauri desktop shell, Linux environment diagnostics, and an opt-in local OpenCode server launcher. Live screen streaming, visual reasoning, and input control are not implemented yet and are intentionally not presented as working features.
+> **Development status:** the desktop shell, PipeWire live preview, and an initial live-frame relay into an OpenCode session are implemented in code. The relay forwards the newest frame from the continuous stream whenever the model is ready for another observation; it does not ask the operating system for repeated screenshots. OpenCode currently accepts image messages rather than a native real-time video stream, so model observation is sequential and limited by inference speed. Real-device validation is still required. Mouse and keyboard control are not implemented.
 
 ## Project goals
 
-- A genuinely live desktop view, not a rapid sequence of screenshots.
+- A genuinely live desktop stream from PipeWire, not repeated OS screenshots.
 - Screen capture through the desktop's consent-based XDG ScreenCast portal and PipeWire.
 - Explicit, visible, revocable permission before any screen capture or input control.
 - Mouse and keyboard control through supported Linux desktop interfaces, with a prominent stop control.
@@ -25,7 +25,9 @@ Comfortable Agent is being built to give a local AI agent a clear, responsive vi
 - [x] Opt-in OpenCode server launcher bound to `127.0.0.1` on port `4096`.
 - [x] Stop only the OpenCode child process started by Comfortable Agent.
 - [x] XDG ScreenCast portal permission flow and PipeWire frame worker (initial implementation).
-- [x] Live JPEG preview pipeline (initial implementation; device/compositor testing still required).
+- [x] Live JPEG preview pipeline from the PipeWire stream (initial implementation; device/compositor testing still required).
+- [x] Latest-frame relay from the live stream into the connected OpenCode session.
+- [x] Start/stop controls for live agent observation, with meaningful findings shown in the chat.
 - [x] OpenCode session creation and task messaging adapter (initial implementation).
 - [ ] Permissioned RemoteDesktop/EIS input-control adapter (mouse and keyboard control is not available yet).
 - [ ] Linux packaging and release artifacts.
