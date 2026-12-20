@@ -745,6 +745,10 @@ fn start_live_observation(
                 Ok(latest_assistant_text(&value))
             })();
 
+            if !running.load(Ordering::SeqCst) {
+                break;
+            }
+
             match result {
                 Ok(Some(text)) if !text.trim().is_empty() && text.trim() != "[NO_CHANGE]" => {
                     let _ = worker_app.emit("agent-observation", text);
