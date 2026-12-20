@@ -11,7 +11,7 @@ Comfortable Agent is being built to give a local AI agent a clear, responsive vi
 - A genuinely live desktop stream from PipeWire, not repeated OS screenshots.
 - Screen capture through the desktop's consent-based XDG ScreenCast portal and PipeWire.
 - Explicit, visible, revocable permission before any screen capture or input control.
-- Mouse and keyboard control through supported Linux desktop interfaces, with a prominent stop control.
+- User-approved app launching and bounded mouse/keyboard actions through supported Linux desktop interfaces, plus a small exact-match allowlist of safe diagnostic commands.
 - An agent-engine adapter layer, starting with OpenCode and designed to remain replaceable.
 - A responsive interface with low idle resource usage.
 - Public source code, reproducible builds, and clear documentation.
@@ -31,6 +31,8 @@ Comfortable Agent is being built to give a local AI agent a clear, responsive vi
 - [x] OpenCode session creation and task messaging adapter (initial implementation).
 - [x] Initial RemoteDesktop/libei input adapter, enabled only after an explicit user permission request.
 - [x] Bounded action proposals with a review screen, per-plan approval, and emergency stop.
+- [x] Allowlisted launch actions for Files, the default browser, and the terminal.
+- [x] Exact-match safe-command allowlist; no arbitrary shell, scripts, sudo, or command chaining.
 - [ ] Validate mouse, keyboard, and text entry on supported GNOME Wayland sessions; document unsupported desktops.
 - [ ] Linux packaging and release artifacts.
 
@@ -45,7 +47,7 @@ Comfortable Agent is being built to give a local AI agent a clear, responsive vi
 | Initial agent engine | [OpenCode](https://opencode.ai/) local server |
 | Frontend | HTML, CSS, and vanilla JavaScript |
 
-Tauri uses the system WebView on Linux rather than bundling a full browser runtime. The capture and input paths are being designed around desktop portals so the user can approve and revoke access.
+Tauri uses the system WebView on Linux rather than bundling a full browser runtime. Screen capture and desktop input use the desktop's consent-based portals. App launches and desktop actions are shown in a review panel and require explicit in-app approval. Terminal command execution is restricted to exact built-in diagnostic commands; arbitrary shell execution is disabled.
 
 ## Build on Linux Mint / Ubuntu
 
@@ -92,7 +94,9 @@ OpenCode must already be installed and available in `PATH`. See the [OpenCode se
 
 - No hidden screen recording or background input control.
 - Desktop input is disabled by default; the user must enable it through the OS permission dialog.
-- The agent can only submit a bounded proposal; every proposal requires a separate user approval.
+- Every proposed action plan must be reviewed and explicitly approved before any action runs.
+- Only Files, the default browser, and a terminal can be launched through app actions.
+- Terminal commands use a built-in exact-match allowlist; there is no arbitrary shell or script execution.
 - Emergency stop drops the active input session immediately.
 - No automatic launch of screen sharing.
 - The user must explicitly start each privileged capability.
