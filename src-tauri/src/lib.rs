@@ -157,7 +157,9 @@ fn get_diagnostics(state: State<'_, AppState>) -> Diagnostics {
         session_type,
         wayland_available,
         xdg_portal_available: portal_is_available(),
-        pipewire_available: executable_in_path("pipewire"),
+        pipewire_available: env::var_os("XDG_RUNTIME_DIR")
+            .map(|runtime| PathBuf::from(runtime).join("pipewire-0").exists())
+            .unwrap_or(false),
         opencode_installed: opencode_version.is_some(),
         opencode_version,
         opencode_server_reachable: opencode_server_is_reachable(),
