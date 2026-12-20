@@ -171,7 +171,7 @@ function parseActionProposal(rawText) {
       } else if (action.type === "scroll") {
         if (!["up", "down", "left", "right"].includes(String(action.direction).toLowerCase()) || !Number.isInteger(action.amount) || action.amount < 1 || action.amount > 12) throw new Error("Invalid scroll action.");
       } else if (action.type === "type") {
-        if (typeof action.text !== "string" || action.text.length > 500 || action.text.includes("\0")) throw new Error("Invalid text action.");
+        if (typeof action.text !== "string" || action.text.length > 160 || action.text.includes("\0")) throw new Error("Invalid text action.");
       } else if (action.type === "key") {
         if (!validKeys.has(String(action.key).toLowerCase())) throw new Error("Unsupported key.");
       } else {
