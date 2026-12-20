@@ -48,7 +48,7 @@ async function refreshDiagnostics() {
     $("agentState").textContent = connected ? "SERVER REACHABLE" : "DISCONNECTED";
     $("agentState").className = connected ? "state-pill connected" : "state-pill neutral";
 
-    if (result.opencodeInstalled) {
+    if (result.opencodeServerReachable && !result.opencodeServerOwned) {\n      $("connectionMessage").textContent = "An OpenCode server is already running outside this app.";\n    } else if (result.opencodeInstalled) {
       $("connectionMessage").textContent = result.opencodeVersion
         ? `Detected: ${result.opencodeVersion}`
         : "OpenCode is installed.";
@@ -56,7 +56,7 @@ async function refreshDiagnostics() {
       $("connectionMessage").textContent = "OpenCode was not found in the app's PATH.";
     }
     $("connectButton").disabled = !result.opencodeInstalled || connected;
-    $("stopButton").disabled = !connected;
+    $("stopButton").disabled = !result.opencodeServerOwned;
     $("captureState").textContent = "NOT SHARING";
   } catch (error) {
     $("appStateText").textContent = "Diagnostics unavailable";
