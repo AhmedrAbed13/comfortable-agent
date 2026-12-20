@@ -158,3 +158,19 @@ h1{font:700 27px ui-sans-serif, system-ui, sans-serif;letter-spacing:-1px;margin
 #stopObservationButton{border:1px solid rgba(239,141,141,.2);background:#38282b;color:#e8abab}
 .live-feed-status{margin-top:8px;color:#82958d;font-size:8px;line-height:1.5}
 @media(max-width:1100px){.live-feed-controls{grid-template-columns:1fr 1fr}.live-feed-controls input{grid-column:1/-1}}
+
+
+.control-body{padding:0 14px 14px}
+.control-explainer{font-size:9px;line-height:1.6;color:#8a9a9e;margin:0 0 12px}
+.control-buttons{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.control-buttons button{height:34px;font-size:9px}
+.control-status{font-size:8px;line-height:1.5;color:#8b9a9b;margin:9px 1px 0}
+.action-approval{margin-top:12px;padding:12px;border:1px solid rgba(218,177,112,.28);background:rgba(65,51,34,.22);border-radius:10px}
+.action-approval[hidden]{display:none}
+.action-approval strong{font-size:10px;color:#e5c99b}
+.action-approval p{font-size:8px;color:#9eaaa5;line-height:1.5;margin:6px 0}
+.action-approval ol{margin:8px 0 11px;padding-left:18px;color:#c8d4cf;font-size:8px;line-height:1.7;max-height:170px;overflow:auto}
+.approval-buttons{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.approval-buttons button{height:33px;font-size:8px}
+#approveActionsButton{background:linear-gradient(110deg,#e7c28b,#c99c61);border-color:#e7c28b;color:#241b11;box-shadow:none}
+#approveActionsButton:disabled{opacity:.4}
