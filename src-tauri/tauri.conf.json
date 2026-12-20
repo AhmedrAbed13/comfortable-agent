@@ -26,11 +26,17 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage"],
+    "targets": [
+      "deb",
+      "appimage"
+    ],
     "category": "Utility",
     "shortDescription": "A lightweight Linux desktop AI agent",
-    "longDescription": "A local-first desktop agent with planned live screen streaming and permissioned desktop control.",
+    "longDescription": "A local-first Linux desktop agent with permission-based live screen observation and user-authorized desktop interaction.",
     "license": "MIT",
-    "licenseFile": "../LICENSE"
+    "licenseFile": "../LICENSE",
+    "icon": [
+      "icons/icon.png"
+    ]
   }
 }
