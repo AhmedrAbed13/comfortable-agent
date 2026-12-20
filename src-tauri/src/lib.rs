@@ -143,7 +143,11 @@ fn get_diagnostics(state: State<'_, AppState>) -> Diagnostics {
     let wayland_available = env::var_os("WAYLAND_DISPLAY").is_some();
     let opencode_version = command_version("opencode");
     let opencode_server_owned = state.owned_server_is_running();
-    let opencode_session_connected = state.opencode_session_id.lock().map(|session| session.is_some()).unwrap_or(false);
+    let opencode_session_connected = state
+        .opencode_session_id
+        .lock()
+        .map(|session| session.is_some())
+        .unwrap_or(false);
 
     Diagnostics {
         operating_system: env::consts::OS.to_owned(),
@@ -228,7 +232,9 @@ fn stop_opencode_server(state: State<'_, AppState>) -> Result<String, String> {
         Some(mut child) => {
             let _ = child.kill();
             let _ = child.wait();
-            if let Ok(mut session) = state.opencode_session_id.lock() { session.take(); }
+            if let Ok(mut session) = state.opencode_session_id.lock() {
+                session.take();
+            }
             Ok("Stopped the OpenCode process started by Comfortable Agent.".to_owned())
         }
         None => Ok(
@@ -237,7 +243,6 @@ fn stop_opencode_server(state: State<'_, AppState>) -> Result<String, String> {
         ),
     }
 }
-
 
 fn opencode_base_url() -> String {
     format!("http://{OPENCODE_HOST}:{OPENCODE_PORT}/api")
@@ -436,7 +441,9 @@ fn send_agent_message(
             session_id
         ))
         .send()
-        .map_err(|error| format!("The task was queued, but waiting for the agent failed: {error}"))?;
+        .map_err(|error| {
+            format!("The task was queued, but waiting for the agent failed: {error}")
+        })?;
 
     if !wait_response.status().is_success() {
         return Err(describe_api_error(wait_response));
@@ -449,7 +456,9 @@ fn send_agent_message(
             session_id
         ))
         .send()
-        .map_err(|error| format!("The agent finished, but its reply could not be loaded: {error}"))?;
+        .map_err(|error| {
+            format!("The agent finished, but its reply could not be loaded: {error}")
+        })?;
 
     if !messages_response.status().is_success() {
         return Err(describe_api_error(messages_response));

@@ -8,7 +8,9 @@ let captureAvailable = false;
 let captureActive = false;
 let captureRequesting = false;
 let frameCount = 0;
-let frameWindowStarted = Date.now();\nlet agentConnected = false;\nlet taskSending = false;
+let frameWindowStarted = Date.now();
+let agentConnected = false;
+let taskSending = false;
 
 function showToast(message, kind = "info") {
   const toast = $("toast");
@@ -41,6 +43,7 @@ function renderCaptureState() {
     !invoke || !captureAvailable || captureActive || captureRequesting;
   $("stopCaptureButton").disabled =
     !invoke || (!captureActive && !captureRequesting);
+  $("includeScreen").disabled = !agentConnected || !captureActive;
   $("includeScreen").disabled = !agentConnected || !captureActive;
 
   $("screenStatusText").innerHTML = captureActive
@@ -272,7 +275,7 @@ async function sendTask(event) {
   const includeScreen = $("includeScreen").checked && captureActive && $("screenImage").src;
   const screenshot = includeScreen ? $("screenImage").src : null;
 
-  addChatMessage("user", prompt + (screenshot ? "\\n\\n[Current screen attached]" : ""));
+  addChatMessage("user", prompt + (screenshot ? "\n\n[Current screen attached]" : ""));
   const pending = addChatMessage("assistant", "Working on your task…", "pending");
   input.value = "";
   taskSending = true;
@@ -304,7 +307,8 @@ async function sendTask(event) {
 $("startCaptureButton").addEventListener("click", startScreenCapture);
 $("stopCaptureButton").addEventListener("click", stopScreenCapture);
 $("connectButton").addEventListener("click", connectOpenCode);
-$("stopButton").addEventListener("click", stopOpenCode);\n$("taskForm").addEventListener("submit", sendTask);
+$("stopButton").addEventListener("click", stopOpenCode);
+$("taskForm").addEventListener("submit", sendTask);
 
 installCaptureListeners();
 refreshDiagnostics();
