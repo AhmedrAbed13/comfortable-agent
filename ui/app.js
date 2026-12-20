@@ -152,7 +152,7 @@ function setAgentConnected(connected) {
 }
 
 function parseActionProposal(rawText) {
-  const match = rawText.match(/<COMFORTABLE_ACTIONS>([\\s\\S]*?)<\\/COMFORTABLE_ACTIONS>/);
+  const match = rawText.match(/<COMFORTABLE_ACTIONS>([\s\S]*?)<\/COMFORTABLE_ACTIONS>/);
   if (!match) return { text: rawText, actions: null };
 
   const text = rawText.replace(match[0], "").trim();
@@ -286,7 +286,7 @@ function addChatMessage(role, text, extraClass = "") {
       pendingActions = proposal.actions;
       renderActionApproval();
     } else if (proposal.error) {
-      displayText += `\\n\\n[Action proposal was not accepted: ${proposal.error}]`;
+      displayText += `\n\n[Action proposal was not accepted: ${proposal.error}]`;
     }
   }
   const node = document.createElement("div");
