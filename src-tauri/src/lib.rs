@@ -32,10 +32,12 @@ struct AppState {
     screen_frame_sequence: AtomicU64,
     live_observer: Mutex<Option<Arc<AtomicBool>>>,
     desktop_controller: Mutex<Option<Enigo>>,
+    desktop_control_epoch: AtomicU64,
 }
 
 impl AppState {
     fn stop_desktop_control(&self) {
+        self.desktop_control_epoch.fetch_add(1, Ordering::SeqCst);
         if let Ok(mut guard) = self.desktop_controller.lock() {
             guard.take();
         }
@@ -159,11 +161,13 @@ fn start_desktop_control(state: State<'_, AppState>) -> Result<String, String> {
     .map_err(|error| format!("Could not initialize permissioned desktop control: {error:?}"))?;
 
     *guard = Some(controller);
+    state.desktop_control_epoch.fetch_add(1, Ordering::SeqCst);
     Ok("Desktop control is enabled for this session. Every proposed action still requires your approval.".to_owned())
 }
 
 #[tauri::command]
 fn stop_desktop_control(state: State<'_, AppState>) -> Result<String, String> {
+    state.desktop_control_epoch.fetch_add(1, Ordering::SeqCst);
     let mut guard = state.desktop_controller.lock()
         .map_err(|_| "The desktop-control manager is unavailable.".to_owned())?;
     guard.take();
@@ -179,12 +183,20 @@ fn execute_approved_actions(
         return Err("An approved action plan must contain between 1 and 20 actions.".to_owned());
     }
 
-    let mut guard = state.desktop_controller.lock()
-        .map_err(|_| "The desktop-control manager is unavailable.".to_owned())?;
-    let controller = guard.as_mut()
-        .ok_or_else(|| "Enable desktop control and approve the Linux permission dialog first.".to_owned())?;
-
+    let epoch = state.desktop_control_epoch.load(Ordering::SeqCst);
     for (index, action) in actions.iter().enumerate() {
+        if state.desktop_control_epoch.load(Ordering::SeqCst) != epoch {
+            return Err("The action plan was stopped by the emergency stop.".to_owned());
+        }
+
+        let mut guard = state.desktop_controller.lock()
+            .map_err(|_| "The desktop-control manager is unavailable.".to_owned())?;
+        if state.desktop_control_epoch.load(Ordering::SeqCst) != epoch {
+            return Err("The action plan was stopped by the emergency stop.".to_owned());
+        }
+        let controller = guard.as_mut()
+            .ok_or_else(|| "Enable desktop control and approve the Linux permission dialog first.".to_owned())?;
+
         let result = match action {
             ApprovedDesktopAction::Move { x, y } => {
                 if !(0..=20000).contains(x) || !(0..=20000).contains(y) {
@@ -216,8 +228,8 @@ fn execute_approved_actions(
                 controller.scroll(distance, axis)
             }
             ApprovedDesktopAction::Type { text } => {
-                if text.chars().count() > 500 || text.contains('\0') {
-                    return Err(format!("Action {} contains text that is too long or invalid.", index + 1));
+                if text.chars().count() > 160 || text.contains('\0') {
+                    return Err(format!("Action {} contains text that is too long or invalid (maximum 160 characters).", index + 1));
                 }
                 controller.text(text)
             }
@@ -228,6 +240,12 @@ fn execute_approved_actions(
         };
 
         result.map_err(|error| format!("Action {} failed: {error:?}", index + 1))?;
+        drop(guard);
+
+        // Yield between actions so an emergency stop can invalidate the remaining plan.
+        if index + 1 < actions.len() {
+            thread::sleep(Duration::from_millis(35));
+        }
     }
 
     Ok(format!("Executed {} user-approved desktop actions.", actions.len()))
