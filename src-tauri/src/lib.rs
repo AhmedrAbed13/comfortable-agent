@@ -13,7 +13,7 @@ use std::{
         Arc, Mutex,
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 
@@ -665,6 +665,7 @@ fn start_live_observation(
         };
 
         let mut last_sequence = 0_u64;
+        let mut last_forwarded_at: Option<Instant> = None;
         while running.load(Ordering::SeqCst) {
             let (sequence, frame) = match worker_app.try_state::<AppState>() {
                 Some(state) => {
@@ -683,8 +684,16 @@ fn start_live_observation(
                 thread::sleep(Duration::from_millis(100));
                 continue;
             };
-            last_sequence = sequence;
 
+            if last_forwarded_at
+                .is_some_and(|last| last.elapsed() < Duration::from_millis(500))
+            {
+                thread::sleep(Duration::from_millis(100));
+                continue;
+            }
+
+            last_sequence = sequence;
+            last_forwarded_at = Some(Instant::now());
             let data_url = format!("data:image/jpeg;base64,{}", BASE64.encode(frame));
             let prompt_text = format!(
                 "You are receiving a continuing live desktop observation feed. This is the newest frame from the user's actively shared PipeWire stream; intermediate frames may be skipped so you always receive the freshest available view.\n\nObservation goal: {objective}\n\nUse the conversation history to compare this frame with earlier frames. Report only meaningful changes or important findings. If nothing relevant changed, reply with exactly [NO_CHANGE]. This is observation only: do not claim to control the mouse or keyboard."
