@@ -212,7 +212,7 @@ function renderControlState() {
   $("controlState").textContent = controlActive ? "ACTIVE" : controlRequesting ? "REQUESTING" : "DISABLED";
   $("controlState").className = controlActive ? "state-pill connected" : "state-pill neutral";
   $("enableControlButton").disabled = controlActive || controlRequesting;
-  $("stopControlButton").disabled = !controlActive && !controlRequesting;
+  $("stopControlButton").disabled = !controlActive;
   $("controlStatus").textContent = controlActive
     ? "Active · every agent action still needs your approval."
     : controlRequesting
